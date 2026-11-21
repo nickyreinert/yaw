@@ -41,6 +41,13 @@
   - 2026-11-18 Implemented Git-optional purpose, isolated browser startup, and restored the missing browser module. Targeted tests and headless Chrome checks pass.
   - 2026-11-18 Implementation and scoped review complete. Headless Chrome verified delayed startup, retry and blank-purpose Apply with the README preserved. just check reports 54 failures, including six surrounding tests reproduced on HEAD.
 
+### T-086 Setup spec prompt makes assumptions - add a clarify-first rule — in progress (0 %)
+- **Priority:** P1
+- **Model / effort:** sonnet · effort: medium
+- **Resume point:** Review the wording in a real chat; run just check; then just task done T-086
+- **Journal:**
+  - 2026-11-21 Setup prompts: the interview and foundation prompts now say do not assume and ask at the smallest doubt, one question at a time; setup-api test updated; focused setup tests 18/18. Full just check not run.
+
 ## Backlog
 - T-059 Update tests stale after "settings default to team" — assertions still expect personal-by-default (ADR-0013 / T-027): user.* keys now in answers.yaml, Communication section committed, status line in project settings; fails in add, cli, init (4), personal-defaults (4), edit, interview-depth, user-store and the status-line/communication tests; check whether ADR-0013 needs superseding
   priority: P1
@@ -149,8 +156,5 @@
   model: sonnet · effort: medium
   spec: kickoff/02-setup-flow.md
   acceptance: Show an unchecked Save as preset checkbox and Apply as the main action. Replace the standalone Save draft and Save preset buttons on this step. Save a preset only by explicit opt-in on a successful Apply and report any save error separately. Existing drafts and presets remain loadable. Cover cancel, failed Apply and both checkbox states.
-- T-086 Setup spec prompt makes assumptions - add a clarify-first rule
-  priority: P1
-  model: sonnet · effort: medium
 
 ## Done → TASKS.archive.md

@@ -19,7 +19,7 @@ test('setup prompts share validated answers and update without a reply/import cy
     assert.equal(partial.kickoff, ''); assert.match(partial.kickoffStatus, /Complete essential/);
     const first = await api.action('setup-prompts', setup);
     assert.match(first.interview, /offline reading tracker/);
-    assert.match(first.interview, /one targeted question at a time/);
+    assert.match(first.interview, /Do not assume\. Ask me at the smallest doubt/);
     assert.match(first.interview, /Architecture and Your Workflow/);
     assert.match(first.interview, /arch.language/);
     assert.match(first.interview, /Available modules/);
