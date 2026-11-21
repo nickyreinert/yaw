@@ -12,7 +12,7 @@
 - **Priority:** P2
 - **Model / effort:** middle tier (Sonnet) · effort: high
 - **Spec:** kickoff/17-session-classification.md §13 T1–T8
-- **Resume point:** T7: optional exchange labelling, temperature calibration and agreement reporting. Then finish the T8 decision record and rerun just check.
+- **Resume point:** T7 and T8 done; close after review
 - **Journal:**
   - 2026-11-11 User chose rules first (ADR-0136 supersedes ADR-0135); spec revised 2026-11-11: section 6.1 rules, source per value, JSON-object states, reaction first, calibration optional
   - 2026-11-11 T3 done (uncommitted): reader keeps tool calls/errors/denials/interrupts per message (claudeEvents); core/lib/session-classification.js (exchanges, taxonomy, JSON states, scale/choice/tag parsing, section 6.1 rules, source precedence, classifyExchanges); postLaya/validChoice shared with v1; test/session-classification.test.js + test/fixtures/claude/transcript-events.jsonl; just check 53 failures, all pre-existing (smoke, T-027, T-061, dogfood manifest)
@@ -20,6 +20,7 @@
   - 2026-11-11 T5 done (uncommitted): taxonomyOverrides/effectiveTaxonomy (only changes stored in classifier.taxonomy, limits 1-1000/1-2000/0.5-0.99), per-category thresholds (empty = shared), taxonomyHash covers shared prompt + category texts (not thresholds), Settings Categories card (per category: instruction, label/level texts, threshold, Reset, uncalibrated; signals and rules read-only), preview on classifyExchanges per exchange with source; Insights 'older criteria' mark left for T6; just check 53 failures, same as before
   - 2026-11-18 T6 implemented and reviewed. Profiling uses v2 roll-ups, marks legacy and older-criteria results, supports confirmed row reclassification, and filters local conversations by fingerprint-matched exchange labels. Focused checks: 90 passed.
   - 2026-11-18 Headless Chrome verified both criteria badges, the row action, exchange filtering and focus restoration. just check reported 53 failures outside the focused suite. The separate sync check still reports stale code-map entries.
+  - 2026-11-21 T7 implemented (uncommitted): classification-calibration.js (temperature grid fit, report), classification-labels.js (labels file, server-side fingerprint, calibrate), label form in reader and preview, Calibration card, temperatures applied from 30 labels; T8 docs, CONCEPT privacy line, ADR-0138 supersedes ADR-0068. Focused tests pass; just check shows no new failure beyond flaky timing tests
 
 ### T-047 Verify Copilot CLI output replacement — blocked
 - **Brief:** Capture a real Copilot CLI hook payload and verify whether `modifiedResult` replaces tool output. Record the payload and observed behavior.
@@ -148,5 +149,8 @@
   model: sonnet · effort: medium
   spec: kickoff/02-setup-flow.md
   acceptance: Show an unchecked Save as preset checkbox and Apply as the main action. Replace the standalone Save draft and Save preset buttons on this step. Save a preset only by explicit opt-in on a successful Apply and report any save error separately. Existing drafts and presets remain loadable. Cover cancel, failed Apply and both checkbox states.
+- T-086 Setup spec prompt makes assumptions - add a clarify-first rule
+  priority: P1
+  model: sonnet · effort: medium
 
 ## Done → TASKS.archive.md
