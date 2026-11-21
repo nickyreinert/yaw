@@ -48,11 +48,15 @@
 - **Journal:**
   - 2026-11-21 Setup prompts: the interview and foundation prompts now say do not assume and ask at the smallest doubt, one question at a time; setup-api test updated; focused setup tests 18/18. Full just check not run.
 
+### T-059 Update tests stale after "settings default to team" — in progress (0 %)
+- **Brief:** the listed tests pass and match the agreed team default
+- **Priority:** P1
+- **Model / effort:** middle tier (Sonnet) · effort: medium
+- **Resume point:** Decide ADR superseding ADR-0134; run just check; commit if asked; then task done
+- **Journal:**
+  - 2026-11-21 Stale team-default tests updated (14 listed pass); ADR-0134 is stale, supersede decision pending
+
 ## Backlog
-- T-059 Update tests stale after "settings default to team" — assertions still expect personal-by-default (ADR-0013 / T-027): user.* keys now in answers.yaml, Communication section committed, status line in project settings; fails in add, cli, init (4), personal-defaults (4), edit, interview-depth, user-store and the status-line/communication tests; check whether ADR-0013 needs superseding
-  priority: P1
-  model: middle tier (Sonnet) · effort: medium
-  acceptance: the listed tests pass and match the agreed team default
 - T-061 Investigate unrelated test failures — latest check still fails hook fixture normalization (see T-047), the AGENTS.md instruction budget, CLI secret entry, dogfood manifest and wrapper checks, "Learn is gone", comfort hooks, host provisioning, and setup opt-in and secret validation
   priority: P2
   model: middle tier (Sonnet) · effort: medium

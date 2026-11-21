@@ -132,7 +132,7 @@ test('add then remove leaves only the (kept) answers behind; re-adding asks agai
   assert.equal(read(root, '.yaw/answers.yaml'), kept); // unchanged answers: file untouched
 });
 
-test('no new answers: only proposal.modules changes, personal answers move out, comments survive', async () => {
+test('no new answers: only proposal.modules changes, team answers stay, comments survive', async () => {
   const kitRoot = fixtureKit();
   const root = tmp('yaw-proj-');
   const text = `# my notes\nmode: quick\nanswers:\n  user.agents: [claude]\n  idea.text: A tiny command-line tool. # keep me\nproposal:\n  status: confirmed\n  summary: Node CLI, local tasks.\n  profiles: [node-cli]\n  modules: [core]\n`;
@@ -140,8 +140,8 @@ test('no new answers: only proposal.modules changes, personal answers move out, 
   const before = read(root, '.yaw/answers.yaml');
   const r = await yaw(['add', 'plain', '--yes'], root, kitRoot);
   assert.equal(r.code, 0, r.stderr);
-  // T-027: user.agents is personal, so it moves to ~/.yaw/user-profile.yaml; every other line stays.
-  assert.equal(read(root, '.yaw/answers.yaml'), before.replace('  user.agents: [claude]\n', '').replace('modules: [core]', 'modules: [core, plain]'));
+  // T-027: user.agents is a team setting and stays in answers.yaml; only proposal.modules changes.
+  assert.equal(read(root, '.yaw/answers.yaml'), before.replace('modules: [core]', 'modules: [core, plain]'));
   assert.deepEqual(readAnswers(root).proposal.modules, ['core', 'plain']);
   assert.match(before, /# keep me/);
   assert.equal(read(root, 'plain.txt'), 'plain\n');

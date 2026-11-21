@@ -13,12 +13,12 @@ import { KIT_ROOT, read, readJson, readTree, tmp, writeAnswers } from '../../../
 
 const MODULES = ['core', 'communication'];
 
-// T-027: the style is personal unless the project switches it to team; most tests render a shared style.
+// T-027: the style is a team setting (committed) unless the project switches it to personal.
 const STYLE = ['user.length', 'user.explain', 'user.expertise', 'user.language', 'user.autonomy'];
-function answers({ agents = ['claude', 'codex', 'copilot'], extra = {}, profile = 'node-cli', shared = true } = {}) {
+function answers({ agents = ['claude', 'codex', 'copilot'], extra = {}, profile = 'node-cli', personal = false } = {}) {
   const lines = ['mode: quick', 'answers:', `  user.agents: [${agents.join(', ')}]`, '  idea.text: A tiny command-line tool.'];
   for (const [k, v] of Object.entries(extra)) lines.push(`  ${k}: ${v}`);
-  if (shared) lines.push('scopes:', ...STYLE.map((id) => `  ${id}: team`));
+  if (personal) lines.push('scopes:', ...STYLE.map((id) => `  ${id}: personal`));
   lines.push('proposal:', '  status: confirmed', '  summary: test project', `  profiles: [${profile}]`, `  modules: [${MODULES.join(', ')}]`);
   return `${lines.join('\n')}\n`;
 }
@@ -89,9 +89,9 @@ test('without Claude there is no output style, even when non-default', async () 
   assert.equal(existsSync(join(root, '.claude')), false);
 });
 
-test('personal by default (ADR-0013, T-027): the style is not committed, solo or team', async () => {
+test('personal switch (T-027): the style is not committed, solo or team', async () => {
   for (const team of ['solo', 'team']) {
-    const root = await project({ shared: false, extra: { 'idea.team': team, 'user.length': 'brief' } });
+    const root = await project({ personal: true, extra: { 'idea.team': team, 'user.length': 'brief' } });
     const agentsMd = read(root, 'AGENTS.md');
     assert.equal(section(agentsMd, 'communication'), undefined);
     assert.doesNotMatch(agentsMd, /Prefer bullet points/);

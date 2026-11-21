@@ -115,8 +115,8 @@ test('init --answers --yes renders core and the profile; a second init is refuse
   assert.deepEqual(Object.keys(readTree(dir)).filter((p) => !p.startsWith('.yaw/base/')), [
     '.gitignore', '.yaw/answers.yaml', '.yaw/manifest.json', 'AGENTS.md', 'CLAUDE.md', 'README.md', 'docs/engineering.md', 'just/node-cli.just', 'justfile', 'package.json', 'src/index.js', 'test/index.test.js',
   ]);
-  // copied byte for byte without the personal answers, which go to ~/.yaw/user-profile.yaml (T-027)
-  assert.equal(readTree(dir)['.yaw/answers.yaml'], readFileSync(answers, 'utf8').replace(/^ {2}user\.[a-z-]+: .*\n/gm, ''));
+  // copied byte for byte: user.* settings are team by default and stay in answers.yaml (T-027)
+  assert.equal(readTree(dir)['.yaw/answers.yaml'], readFileSync(answers, 'utf8'));
   const again = yaw(['init', '--answers', answers, '--yes', '--skip-verify'], { cwd: dir });
   assert.equal(again.status, 1);
   assert.match(again.stderr, /already exists; use yaw update/);

@@ -49,9 +49,9 @@ const OTHER_TOPIC = [
 // built at run time so no secret-looking literal sits in the repository
 const FAKE_KEY = `sk-${'a1b2c3d4'.repeat(5)}`;
 
-// shared: the project switched user.comfort to team (T-027), so the status line may be committed.
-function answersText({ agents = 'claude, codex, copilot', modules = MODULES, team = 'solo', comfort = '[hygiene, status-line, notifications]', shared = false } = {}) {
-  return `mode: standard\nanswers:\n  user.agents: [${agents}]\n  idea.text: A tiny command-line tool.\n  idea.team: ${team}\n  tasks.mode: local\n  user.comfort: ${comfort}\n${shared ? 'scopes:\n  user.comfort: team\n' : ''}proposal:\n  status: confirmed\n  summary: test project\n  profiles: [node-cli]\n  modules: [${modules.join(', ')}]\n`;
+// T-027: user.comfort is a team setting by default, so the status line is committed; personal: the project switched it to personal.
+function answersText({ agents = 'claude, codex, copilot', modules = MODULES, team = 'solo', comfort = '[hygiene, status-line, notifications]', personal = false } = {}) {
+  return `mode: standard\nanswers:\n  user.agents: [${agents}]\n  idea.text: A tiny command-line tool.\n  idea.team: ${team}\n  tasks.mode: local\n  user.comfort: ${comfort}\n${personal ? 'scopes:\n  user.comfort: personal\n' : ''}proposal:\n  status: confirmed\n  summary: test project\n  profiles: [node-cli]\n  modules: [${modules.join(', ')}]\n`;
 }
 
 async function project(options = {}) {
@@ -108,7 +108,7 @@ test('module: comfort and evaluation hooks only, tokenCost none, one question', 
 });
 
 test('install: hooks for Claude and Codex, status line for a Claude project that shares it, manifest entries', async () => {
-  const root = await project({ shared: true });
+  const root = await project();
   const claude = JSON.parse(readFileSync(join(root, '.claude/settings.json'), 'utf8'));
   const codex = JSON.parse(readFileSync(join(root, '.codex/hooks.json'), 'utf8'));
   for (const event of ['UserPromptSubmit', 'Stop', 'Notification', 'StopFailure', 'PostToolUse', 'PostToolUseFailure']) {
@@ -131,20 +131,24 @@ test('install: hooks for Claude and Codex, status line for a Claude project that
 test('install: no status line without Claude or without the choice', async () => {
   const codexOnly = await project({ agents: 'codex' });
   assert.equal(existsSync(join(codexOnly, '.claude/settings.json')), false);
-  const personal = await project();
+  const personal = await project({ personal: true });
   assert.equal(JSON.parse(readFileSync(join(personal, '.claude/settings.json'), 'utf8')).statusLine, undefined, 'a personal choice is not committed (T-027)');
-  const noLine = await project({ comfort: '[hygiene]', shared: true });
+  const noLine = await project({ comfort: '[hygiene]' });
   assert.equal(JSON.parse(readFileSync(join(noLine, '.claude/settings.json'), 'utf8')).statusLine, undefined);
 });
 
-test('personal configuration is not committed: a team repository gets hooks but no status line (ADR-0013)', async () => {
+test('team by default (T-027): a team repository gets hooks and the status line; a personal switch keeps the status line out', async () => {
   const team = await project({ team: 'team' });
   const settings = JSON.parse(readFileSync(join(team, '.claude/settings.json'), 'utf8'));
-  assert.equal(settings.statusLine, undefined);
+  assert.equal(settings.statusLine.type, 'command');
   assert.ok(JSON.stringify(settings.hooks).includes('--module comfort'));
-  // nothing the module writes names a person's choices, and no personal file is rendered into the repository
+  // no personal file and no notification target is rendered into the repository
   const tree = readTree(team);
-  assert.deepEqual(Object.keys(tree).filter((p) => /comfort/.test(p) || /ntfy|statusLine|statusline/.test(tree[p])), []);
+  assert.deepEqual(Object.keys(tree).filter((p) => /comfort/.test(p) || /ntfy/.test(tree[p])), []);
+  const personal = await project({ team: 'team', personal: true });
+  const personalSettings = JSON.parse(readFileSync(join(personal, '.claude/settings.json'), 'utf8'));
+  assert.equal(personalSettings.statusLine, undefined);
+  assert.ok(JSON.stringify(personalSettings.hooks).includes('--module comfort'));
   assert.equal(existsSync(join(team, '.yaw', 'comfort.yaml')), false);
   const snippet = await yaw(team, ['statusline', '--snippet'], ENV());
   assert.equal(snippet.code, 0);

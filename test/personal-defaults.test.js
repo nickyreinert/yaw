@@ -57,21 +57,21 @@ test('install onboarding asks first, can be declined, and saves only reviewed pe
   assert.equal(again.asked.length, 0, 'install reruns do not prompt when personal defaults exist');
 });
 
-// T-027 (ADR-0134, amends ADR-0079): personal answers are saved only to ~/.yaw/user-profile.yaml and never committed;
-// the profile is read over the project answers, and the last saved personal answers apply to every project.
-test('Quick uses factory or saved preferences without personal prompts; they stay out of the repository', async () => {
+// T-027 (ADR-0134, default changed to team in 0de9735): user.* settings are team by default and committed in
+// .yaw/answers.yaml; only settings switched to personal go to ~/.yaw/user-profile.yaml.
+test('Quick uses factory or saved preferences without personal prompts; they are committed as team settings', async () => {
   for (const saved of [false, true]) {
     const f = fixture();
     if (saved) saveSetup({ ...f, answers: PERSONAL, mode: 'pro', projectRoot: f.root, kit: '', preset: false, profile: true });
     const p = prompts({ mode: 'quick' });
     const result = await cli(f, ['init', '--skip-verify'], p);
     assert.doesNotMatch(p.shown.join(''), /Your experience with software|How long should answers|Review and save personal/);
-    assert.equal(Object.keys(readAnswers(f.root).answers).some((id) => id.startsWith('user.')), false);
+    assert.equal(Object.keys(readAnswers(f.root).answers).some((id) => id.startsWith('user.')), true, 'user.* settings are team by default and committed');
     const answers = readAnswers(f.root, { env: f.env }).answers;
     assert.equal(answers['user.expertise'], saved ? 'layperson' : 'intermediate');
     assert.equal(answers['user.length'], saved ? 'brief' : 'balanced');
     const instructions = readFileSync(join(f.root, 'AGENTS.md'), 'utf8');
-    assert.doesNotMatch(instructions, /Prefer bullet points, key points and direct answers|Give balanced answers/, 'the answer style is personal');
+    assert.match(instructions, saved ? /Prefer bullet points, key points and direct answers/ : /Give balanced answers/, 'the answer style is team by default and committed');
     if (saved) assert.deepEqual(preferences(f), PERSONAL, 'the saved preferences are reused, not changed');
     else assert.match(result.out, /No personal defaults set/);
   }
@@ -79,16 +79,17 @@ test('Quick uses factory or saved preferences without personal prompts; they sta
 
 const preferences = (f) => Object.fromEntries(PERSONAL_PREFERENCES.map((id) => [id, loadPreferences(f).answers[id]]));
 
-test('Basic and Pro save the personal answers to the profile; a later project changes them for every project', async () => {
+test('Basic and Pro seed the personal profile once; a later project keeps its own team answers', async () => {
   for (const mode of ['basic', 'pro']) {
     const first = fixture();
     await cli(first, ['init', '--skip-verify'], prompts({ mode }));
     assert.deepEqual(preferences(first), PERSONAL);
-    assert.equal(Object.keys(readAnswers(first.root).answers).some((id) => id.startsWith('user.')), false);
+    assert.equal(readAnswers(first.root).answers['user.length'], PERSONAL['user.length'], 'team by default: kept in the repository');
     const next = { ...first, root: tmp() };
     await cli(next, ['init', '--skip-verify'], prompts({ mode, answers: { ...PERSONAL, 'user.length': 'extensive', 'user.expertise': 'expert' } }));
     assert.equal(readAnswers(next.root, { env: next.env }).answers['user.length'], 'extensive');
-    assert.equal(readAnswers(first.root, { env: first.env }).answers['user.length'], 'extensive', 'one personal file for all projects');
+    assert.equal(readAnswers(first.root).answers['user.length'], PERSONAL['user.length'], 'the first project keeps its own team answer');
+    assert.equal(loadPreferences(first).answers['user.length'], PERSONAL['user.length'], 'team answers of a later project do not change the personal file');
   }
 });
 
@@ -110,8 +111,7 @@ test('Basic browser questions and Apply match terminal defaults without enabling
     const another = { ...f, root: tmp() }, api2 = createFormApi({ ...another, skipVerify: true });
     try { await api2.apply(api2.prepareApply({ mode: 'basic', answers: { ...BASE, ...PERSONAL, 'user.length': 'extensive' } }), () => {}); }
     finally { api2.close(); }
-    assert.equal(Object.hasOwn(readAnswers(another.root).answers, 'user.length'), false);
-    assert.equal(readAnswers(another.root, { env: another.env }).answers['user.length'], 'extensive');
+    assert.equal(readAnswers(another.root).answers['user.length'], 'extensive');
   } finally { api.close(); }
 });
 
@@ -133,10 +133,10 @@ test('cancelled setups write no personal settings; invalid profiles survive', as
   const before = readFileSync(profile(f), 'utf8');
   assert.equal(seedPersonalPreferences({ ...f, mode: 'basic', answers: PERSONAL, reviewed: PERSONAL_PREFERENCES }).saved, false);
   assert.equal(readFileSync(profile(f), 'utf8'), before);
-  // T-027: an apply does not repair an invalid profile either; it warns and keeps the personal answers out of the repository.
+  // T-027: an apply with only team settings neither repairs nor touches an invalid profile, and has nothing personal to warn about.
   const api = createFormApi({ ...f, root: tmp(), skipVerify: true });
   const log = [];
   try { await api.apply(api.prepareApply({ mode: 'basic', answers: { ...BASE, ...PERSONAL } }), (e) => log.push(e)); } finally { api.close(); }
-  assert.match(log.map((e) => e.text ?? '').join(''), /Personal settings were not saved/);
+  assert.doesNotMatch(log.map((e) => e.text ?? '').join(''), /Personal settings were not saved/);
   assert.equal(readFileSync(profile(f), 'utf8'), before);
 });
