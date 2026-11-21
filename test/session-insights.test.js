@@ -7,7 +7,7 @@ import { conversationMessages, INSIGHTS_LIMITS, reviewCandidates } from '../core
 import { hasFriction, insightCoverage, redactPaths, reviewPrompt, REVIEW_LIMITS } from '../core/web/assets/insights-model.js';
 import { createWorkspaceApi } from '../core/web/workspace-api.js';
 import { startDashboard } from '../core/web/dashboard.js';
-import { writeUserData } from '../core/lib/user-store.js';
+import { userDataDir, writeUserData } from '../core/lib/user-store.js';
 import { layaV2 } from './helpers/laya-v2.js';
 import { KIT_ROOT, tmp, writeTree } from './helpers/fixtures.js';
 
@@ -331,4 +331,31 @@ test('a cached refresh finds each saved row by ID instead of scanning all saved 
   try { result = await collectAnalysis({ ...f, all: true }); } finally { Array.prototype.find = find; }
   assert.equal(result.reused, saved);
   assert.equal(scans, 0);
+});
+
+test('exchange labels are saved by the server without text, shown in the reader and used for calibration until the transcript changes', async () => {
+  const f = fixture();
+  await collectAnalysis({ ...f, classify: true, fetchFn: async (_url, options) => layaV2(options) });
+  const api = createWorkspaceApi({ ...f, kitRoot: KIT_ROOT, fetchFn: async (_url, options) => layaV2(options) });
+  await assert.rejects(api.action('classification-label', { session: f.id, i: 2, labels: { frustration: 9 } }), /1 to 5/);
+  await assert.rejects(api.action('classification-label', { session: f.id, i: 99, labels: { verdict: 'accepted' } }), /not in the readable transcript/);
+  await api.action('classification-label', { session: f.id, i: 2, labels: { verdict: 'corrected', frustration: 2 } });
+  const stored = readFileSync(join(userDataDir(f.env), 'classification-labels.json'), 'utf8');
+  assert.match(stored, /"fp":"[0-9a-f]{64}"/);
+  assert.ok(!/changed the renderer/.test(stored));
+  const read = async () => (await api.action('insights-review', { ids: [f.id], conversation: true, confirm: true })).sessions[0];
+  let session = await read();
+  assert.deepEqual(session.labelling.exchanges.find((e) => e.i === 2).labels, { verdict: 'corrected', frustration: 2 });
+  assert.ok(!JSON.stringify(session.labelling).includes('"fp"'));
+  const report = await api.action('classification-calibrate', { confirm: true });
+  assert.equal(report.used, 1);
+  assert.deepEqual([report.categories.verdict.n, report.categories.verdict.calibrated, report.categories.verdict.before.accuracy], [1, false, 0]);
+  assert.equal(report.categories.frustration.type, 'scale');
+  await assert.rejects(api.action('classification-calibrate', {}), /Confirm/);
+  writeTree(f.env.CODEX_HOME, { 'sessions/2026/10/24/rollout-sample.jsonl': readFileSync(f.file, 'utf8').replace('Parser fixed.', 'Parser repaired.') });
+  session = await read();
+  assert.equal(session.labelling.exchanges.find((e) => e.i === 2).labels, null);
+  // No label matches any more: the earlier calibration stays on disk.
+  await assert.rejects(api.action('classification-calibrate', { confirm: true }), /saved calibration is unchanged/);
+  assert.match(readFileSync(join(userDataDir(f.env), 'classification-calibration.json'), 'utf8'), /"verdict"/);
 });

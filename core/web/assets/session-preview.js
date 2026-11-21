@@ -16,6 +16,40 @@ const button = (text, onclick, attrs = {}) => el('button', { type: 'button', onc
 const date = (n) => new Date(n).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const humanLabel = (key) => key.replaceAll('_', ' ');
 
+// "Label this exchange" (spec 17 section 10): verdict, frustration and adherence, the other categories optional. Saved without text.
+// exchange: { i, labels }; options: label choices from the server. Calls onSaved(labels) after a successful save.
+export function labelForm({ api, session, exchange, options, onSaved, onCancel }) {
+  const have = exchange.labels ?? {};
+  const select = (name, values, label) => {
+    const input = el('select', { 'aria-label': label, 'data-label': name }, el('option', { value: '' }, '—'), values.map((v) => el('option', { value: String(v) }, humanLabel(String(v)))));
+    input.value = have[name] === undefined ? '' : String(have[name]); return el('label', { className: 'small' }, `${label} `, input);
+  };
+  const scale = [1, 2, 3, 4, 5];
+  const fields = [select('verdict', options.verdict, 'Verdict'), select('frustration', scale, 'Frustration (1 positive, 5 hostile)'), select('adherence', scale, 'Adherence (1 ignores, 5 exact)')];
+  const more = el('details', {}, el('summary', {}, 'More labels'),
+    select('scope', options.scope, 'Scope'), select('admission', options.admission, 'Admission'), select('complaint', options.complaint, 'Complaint'),
+    el('fieldset', {}, el('legend', { className: 'small' }, 'Tags that apply (an empty set means none apply)'),
+      options.tags.map((tag) => el('label', { className: 'small' }, el('input', { type: 'checkbox', 'data-tag': tag }), ` ${humanLabel(tag)} `))));
+  const form = el('form', { className: 'exchange-label' }, ...fields, more);
+  for (const box of form.querySelectorAll('[data-tag]')) box.checked = (have.tags ?? []).includes(box.dataset.tag);
+  const status = el('span', { className: 'small muted', role: 'status' });
+  const tagsTouched = Boolean(have.tags);
+  let touched = tagsTouched;
+  form.addEventListener('change', (event) => { if (event.target.dataset?.tag !== undefined) touched = true; });
+  const collect = () => {
+    const labels = {};
+    for (const input of form.querySelectorAll('select[data-label]')) if (input.value) labels[input.dataset.label] = ['frustration', 'adherence'].includes(input.dataset.label) ? Number(input.value) : input.value;
+    if (touched) labels.tags = [...form.querySelectorAll('[data-tag]')].filter((b) => b.checked).map((b) => b.dataset.tag);
+    return labels;
+  };
+  form.append(button('Save label', async () => {
+    try { const labels = collect(); await api('classification-label', { session, i: exchange.i, labels }); onSaved?.(labels); }
+    catch (e) { status.textContent = e.message; }
+  }, { className: 'primary' }), button('Cancel', () => onCancel?.()), status);
+  form.addEventListener('submit', (event) => event.preventDefault());
+  return form;
+}
+
 function exchangeLabels({ assistant, user }) {
   const labels = [];
   for (const [category, value] of Object.entries({ ...assistant, verdict: user.verdict, frustration: user.frustration, complaint: user.complaint })) {
@@ -32,14 +66,14 @@ function exchangeLabels({ assistant, user }) {
 // extra(session) may return { before, toolbar, after } node lists to add the owner's own actions around the dialogue.
 export function createSessionPreview({ api, onChange, onClose, rel = (path) => path, extra }) {
   let row = null, session = null, loading = false, message = '', clue = 0, version = 0, panel = null, show = 'all';
-  let classificationFilter = '', exchanges = [];
+  let classificationFilter = '', exchanges = [], labelling = new Map(), labelOptions = null, editing = null;
   const bubbles = new Map();
   // show: 'all' steps through corrections and apologies; a hint kind steps through that kind only.
   const marked = (m) => m.highlights.some((h) => show === 'all' ? h.kind !== 'recovery' : h.kind === show);
   const matchesLabel = (e) => !classificationFilter || (classificationFilter === 'frustration ≥ 4'
     ? e.user.frustration?.score >= 4 : e.labels.some(({ name }) => name === classificationFilter));
   const moments = () => visible().filter(marked);
-  function clear() { version++; row = null; session = null; loading = false; message = ''; clue = 0; panel = null; show = 'all'; classificationFilter = ''; exchanges = []; bubbles.clear(); }
+  function clear() { version++; row = null; session = null; loading = false; message = ''; clue = 0; panel = null; show = 'all'; classificationFilter = ''; exchanges = []; labelling = new Map(); labelOptions = null; editing = null; bubbles.clear(); }
   async function open(next) {
     const token = ++version;
     row = next; session = null; loading = true; message = ''; clue = 0; onChange?.();
@@ -50,6 +84,8 @@ export function createSessionPreview({ api, onChange, onClose, rel = (path) => p
       exchanges = (session.classification?.exchanges ?? []).map((exchange) => ({
         ...exchange, labels: exchangeLabels(exchange),
       }));
+      labelOptions = session.labelling?.options ?? null;
+      labelling = new Map((session.labelling?.exchanges ?? []).map((e) => [e.i, e]));
       if (session.unavailable) message = session.unavailable;
     } catch (e) { if (token === version) message = e.message; }
     finally { if (token === version) { loading = false; onChange?.(); jump(0); } }
@@ -110,6 +146,16 @@ export function createSessionPreview({ api, onChange, onClose, rel = (path) => p
     return [names.length ? el('label', { className: 'small' }, 'Filter by exchange label ', select) : null,
       unmatched ? el('p', { className: 'small muted' }, `${unmatched} saved exchange${unmatched === 1 ? '' : 's'} could not be matched to the readable transcript.`) : null];
   }
+  function labelControl(i) {
+    const exchange = labelling.get(i);
+    if (!exchange || !labelOptions) return null;
+    if (editing === i) {
+      return labelForm({ api, session: row.id, exchange, options: labelOptions,
+        onSaved: (labels) => { exchange.labels = labels; editing = null; onChange?.(); }, onCancel: () => { editing = null; onChange?.(); } });
+    }
+    return el('p', { className: 'small' }, button(exchange.labels ? 'Edit your label' : 'Label this exchange', () => { editing = i; onChange?.(); }, { title: 'Your own verdict, frustration and adherence for this exchange, used to measure agreement and calibrate. Saved without text.' }),
+      exchange.labels ? el('span', { className: 'muted' }, ` Labelled by you: ${Object.entries(exchange.labels).map(([k, v]) => `${k} ${Array.isArray(v) ? (v.join(', ') || 'no tags') : humanLabel(String(v))}`).join(' · ')}`) : null);
+  }
   function conversation(toolbar = []) {
     const list = moments(), messages = el('div', { className: 'improve-dialogue', 'aria-label': 'Recorded conversation' });
     bubbles.clear();
@@ -121,7 +167,8 @@ export function createSessionPreview({ api, onChange, onClose, rel = (path) => p
       const bubble = el('article', { className: `conversation-message from-${m.role}${m.highlights.some((h) => h.kind !== 'recovery') ? ' has-clue' : ''}` },
         el('div', { className: 'message-role' }, m.role === 'user' ? 'You' : 'Assistant'), el('div', { className: 'message-text' }, ...highlighted(m)),
         m.role === 'user' && labelsByTurn.get(m.turn)?.length
-          ? el('p', { className: 'small muted' }, `Exchange ${m.turn} · `, labelsByTurn.get(m.turn).map(({ detail, source }) => `${detail} (${source === 'model' ? 'estimate' : source})`).join(' · ')) : null);
+          ? el('p', { className: 'small muted' }, `Exchange ${m.turn} · `, labelsByTurn.get(m.turn).map(({ detail, source }) => `${detail} (${source === 'model' ? 'estimate' : source})`).join(' · ')) : null,
+        m.role === 'user' ? labelControl(m.turn) : null);
       bubbles.set(m.index, bubble); messages.append(bubble);
     });
     const rest = (session.messages?.length ?? 0) - (shown.at(-1)?.index ?? -1) - 1;

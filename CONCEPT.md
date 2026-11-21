@@ -78,7 +78,7 @@ Before making automatic recommendations, review a small mixed set of candidate a
 
 - Optional classification uses the configured loopback Laya endpoint. Explicit CLI reviews use the selected installed provider and may contact hosted services. YAW never automatically sends session text to a hosted service. Manual copying into a user-chosen LLM is a separate, deliberate disclosure, which the export preview must explain.
 - Confirm the transcript scope before reading conversation text. Let the user inspect and redact the exact package before copying; omit machine paths and identifying metadata by default. Excerpts themselves can contain sensitive information.
-- Keep analytics storage and sync metadata-only with respect to conversations. Excerpts, per-turn predictions and review packages remain temporary by default and do not enter the registry, analytics files, sync or logs. User-requested export is not a transcript archive.
+- Keep analytics storage and sync metadata-only with respect to conversations. Excerpts and review packages remain temporary and do not enter the registry, analytics files, sync or logs. Explicit classification saves per-exchange labels, scores, exchange indices and fingerprints locally, never text; sync exports session roll-ups and counts only, never exchange indices or fingerprints. Your own exchange labels (verdict, frustration, adherence) are saved in `~/.yaw/classification-labels.json` as session ID, exchange index, fingerprint and labels, without text, and are ignored when the fingerprint no longer matches. User-requested export is not a transcript archive.
 - Make pause, resume and stop visible for long-running classification. Stopping must not persist unfinished results as a completed run.
 - Preserve unknown and mixed results. A majority outcome label must not hide unsuccessful or frustrating turns, and selected examples must not become population statistics.
 - Synced statistics may lack local transcripts, project paths or language. Keep them usable for quantitative views, show unavailable evidence explicitly, and never infer missing metadata.
@@ -88,7 +88,7 @@ These constraints preserve ADR-0018's content-free registry and ADR-0050's expli
 
 ## Open design choices
 
-Before implementation, settle the candidate-selection method and its scan limits, the context and export size limits, and the comparison/coverage rules required before quantitative advice. Review verdicts remain temporary. Exchange labels are persisted only by explicit classification.
+Before implementation, settle the candidate-selection method and its scan limits, the context and export size limits, and the comparison/coverage rules required before quantitative advice. Review verdicts remain temporary. Exchange labels are persisted only by explicit classification or by your own labelling.
 
 ### Current implementation limits
 

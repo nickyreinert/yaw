@@ -171,6 +171,21 @@ test('classifyExchanges stores schema 2 with a roll-up and no message text', asy
   assert.ok(result.session && result.exchanges.length);
 });
 
+test('calibration is applied only when it was fitted on the current criteria', async () => {
+  const messages = [
+    { role: 'user', text: 'Rename x to count in utils.js.' }, { role: 'assistant', text: 'Done: I renamed x to count.' },
+    { role: 'user', text: 'Thanks, perfect.' },
+  ];
+  const responses = { assistant: laya('assistant-call'), user: laya('user-call') };
+  const fetchFn = async (_url, options) => Response.json(('reaction' in JSON.parse(options.body).state ? responses.user : responses.assistant).response);
+  const current = await classifyExchanges(messages, { agent: 'claude', fetchFn });
+  const temperatures = { verdict: 2 };
+  const matching = await classifyExchanges(messages, { agent: 'claude', fetchFn, calibration: { id: 'cal123', taxonomy: current.taxonomy, temperatures } });
+  assert.equal(matching.calibration, 'cal123');
+  const stale = await classifyExchanges(messages, { agent: 'claude', fetchFn, calibration: { id: 'cal123', taxonomy: 'changed-criteria', temperatures } });
+  assert.equal(stale.calibration, null);
+});
+
 test('category overrides keep only changes, validate limits and feed the effective taxonomy and thresholds', () => {
   const overrides = taxonomyOverrides({
     assistant: { scope: { instructions: TAXONOMY.assistant.scope.instructions, criteria: { too_broad: ' adds unasked changes ', as_requested: TAXONOMY.assistant.scope.criteria.as_requested } } },

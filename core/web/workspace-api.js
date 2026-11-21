@@ -19,6 +19,8 @@ import { removeReviewPrompt, reviewPromptsData, saveReviewPrompt } from './revie
 import { globalFile, globalFiles, presetAction, presetData, presetSave, presetsData, profileApply, profileData, profilePreview } from './global-settings.js';
 import { configureSync, runSyncAsync, syncStatus } from '../lib/data-sync.js';
 import { reviewSessions } from '../lib/session-insights.js';
+import { LABEL_OPTIONS, calibrate, labelExchange, removeLabel } from '../lib/classification-labels.js';
+import { CALIBRATED_FROM, readCalibration } from '../lib/classification-calibration.js';
 import { createImproveRunner, improveSettings, saveImproveSettings, planningAgents } from './improve-agents.js';
 import { previewPlanning, applyPlanning } from './planning.js';
 import { lanInterfaces, defaultInterface } from '../lib/lan-address.js';
@@ -29,15 +31,19 @@ import { loadSetupDefaults, saveSetupDefaults } from '../lib/setup-defaults.js';
 import { previewImprovement, applyImprovement } from '../lib/improve-store.js';
 const userError = async (fn) => { try { return await fn(); } catch (e) { if (e instanceof ProjectError) throw new FormError(e.message); throw e; } };
 
-export const WORKSPACE_ACTIONS = ['planning-agents', 'planning-start', 'planning-job', 'planning-clear', 'planning-preview', 'planning-apply', 'collect', 'evaluate', 'preferences', 'classifier-save', 'classifier-test', 'classifier-preview', 'classifier-pause', 'classifier-resume', 'classifier-stop', 'notifications', 'notification-test', 'knowledge-save', 'knowledge-remove', 'project-add', 'taxonomy-save', 'interview-action', 'interview-preview', 'interview-apply',
+export const WORKSPACE_ACTIONS = ['planning-agents', 'planning-start', 'planning-job', 'planning-clear', 'planning-preview', 'planning-apply', 'collect', 'evaluate', 'preferences', 'classifier-save', 'classifier-test', 'classifier-preview', 'classification-label', 'classification-label-remove', 'classification-calibrate', 'classifier-pause', 'classifier-resume', 'classifier-stop', 'notifications', 'notification-test', 'knowledge-save', 'knowledge-remove', 'project-add', 'taxonomy-save', 'interview-action', 'interview-preview', 'interview-apply',
   'improve-instruction-preview', 'improve-instruction-apply', 'setup-defaults-save', 'profile-preview', 'profile-apply', 'preset-save', 'preset-rename', 'preset-delete', 'review-prompt-save', 'review-prompt-remove', 'sync-setup', 'sync-run', 'sync-cancel', 'session-sources-save', 'session-sources-reset', 'insights-review', 'improve-settings', 'improve-agent-start', 'improve-agent-clear', 'remote-settings', 'server-status', 'server-open', 'features-save'];
 // Personal, not per workspace: Auto refresh applies to whichever Sessions page is open; the classifier is one local service.
 export function webPreferences(env) {
   const doc = readUserData(env, 'web-preferences.json') ?? {};
   let classifier;
   try { classifier = classifierSettings(doc.classifier ?? {}); } catch { classifier = { ...CLASSIFIER_DEFAULTS }; }
+  // A calibration fitted on other criteria than the current ones is shown as uncalibrated.
+  const hash = currentTaxonomyHash(classifier), saved = readCalibration(env);
+  const calibrated = Object.fromEntries(Object.entries(saved.categories).map(([key, c]) => [key, { ...c, calibrated: c.calibrated && saved.taxonomy === hash }]));
   return { autoRefresh: doc.autoRefresh === true, classifier, defaults: CLASSIFIER_DEFAULTS, limits: CLASSIFIER_LIMITS, features: featureToggles(doc),
-    categories: { defaults: TAXONOMY, limits: TAXONOMY_LIMITS, signals: SIGNALS, rules: RULES, hash: currentTaxonomyHash(classifier) } };
+    categories: { defaults: TAXONOMY, limits: TAXONOMY_LIMITS, signals: SIGNALS, rules: RULES, hash,
+      calibration: { from: CALIBRATED_FROM, categories: calibrated }, labelOptions: LABEL_OPTIONS } };
 }
 // Optional features (Global → Settings → Features): on unless switched off. The web pages hide what is off.
 const featureToggles = (doc) => ({ sync: doc.features?.sync !== false, profiling: doc.features?.profiling !== false });
@@ -248,6 +254,20 @@ export function createWorkspaceApi({ root: fixed, kitRoot, env, projects, fetchF
         if (running) throw new FormError('A session scan or classification is already running', 409);
         running = true;
         try { return await previewClassification({ env, root: rootOf(input.workspace), ids: input.ids, classifier: input.classifier, fetchFn }); }
+        catch (e) { throw new FormError(e.message); }
+        finally { running = false; }
+      }
+      if (name === 'classification-label' || name === 'classification-label-remove') {
+        try {
+          if (name === 'classification-label') return { label: await labelExchange({ env, session: input.session, i: input.i, labels: input.labels }), message: 'Label saved. It is stored without text and ignored if the transcript changes.' };
+          removeLabel(env, input); return { message: 'Label removed.' };
+        } catch (e) { throw new FormError(e.message); }
+      }
+      if (name === 'classification-calibrate') {
+        if (input.confirm !== true) throw new FormError('Confirm sending the labelled exchanges to local Laya for calibration');
+        if (running) throw new FormError('A session scan or classification is already running', 409);
+        running = true;
+        try { return await calibrate({ env, classifier: webPreferences(env).classifier, fetchFn }); }
         catch (e) { throw new FormError(e.message); }
         finally { running = false; }
       }

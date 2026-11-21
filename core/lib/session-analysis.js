@@ -5,6 +5,7 @@ import { realRoot, sessionId } from '../../modules/sessions/lib/registry.js';
 import { readUserData, writeUserData } from './user-store.js';
 import { effectiveSources } from './session-sources.js';
 import { buildExchanges, classifyExchanges, taxonomyOverrides } from './session-classification.js';
+import { readCalibration } from './classification-calibration.js';
 
 export const LABELS = {
   outcome: ['fulfilled', 'partially', 'not_fulfilled', 'abandoned', 'unknown'],
@@ -416,9 +417,9 @@ export async function previewClassification({ env, root, ids, classifier, fetchF
     try { read = await readTurns(session.transcript, session.agent, { maxUserTurns: CLASSIFIER_SAMPLE_TURN_LIMIT + 1 }); }
     catch { throw new Error('Could not read a selected transcript. Check its session folder and file permissions; nothing was saved.'); }
     const text = new Map(buildExchanges(read.messages, { agent: session.agent }).map((e) => [e.i, e]));
-    const result = await classifyExchanges(read.messages, { ...settings, agent: session.agent, fetchFn, maxExchanges: CLASSIFIER_SAMPLE_TURN_LIMIT });
+    const result = await classifyExchanges(read.messages, { ...settings, agent: session.agent, fetchFn, maxExchanges: CLASSIFIER_SAMPLE_TURN_LIMIT, calibration: readCalibration(env) });
     out.push({
-      agent: sample.agent, project: sample.project, started: sample.started, classified: result.classified, skipped: result.skipped,
+      id, agent: sample.agent, project: sample.project, started: sample.started, classified: result.classified, skipped: result.skipped,
       truncated: text.size > CLASSIFIER_SAMPLE_TURN_LIMIT,
       exchanges: result.exchanges.map((e) => ({ ...e, prompt: excerpt(text.get(e.i).prompt, 500), answer: excerpt(text.get(e.i).answer, 800), reaction: excerpt(text.get(e.i).reaction, 500) })),
     });
@@ -489,7 +490,7 @@ export async function collectAnalysis({ root, env, all = false, classify = false
     if (s.transcript && s.stamp) Object.assign(row, { file_key: sourceKey(s.transcript), stamp: s.stamp });
     if (turns.limited) limited++;
     if (classify) row.evaluation = await classifyExchanges(turns.messages, {
-      ...classifier, agent: s.agent, fetchFn, signal, waitIfPaused,
+      ...classifier, agent: s.agent, fetchFn, signal, waitIfPaused, calibration: readCalibration(env),
       onProgress: ({ exchange, exchanges, complete }) => onProgress?.({ session: index + 1, sessions: sessions.length, turn: exchange, turns: exchanges, complete }),
     });
     if (classify) onProgress?.({ session: index + 1, sessions: sessions.length, turn: turns.messages.filter((m) => m.role === 'user').length,

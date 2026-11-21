@@ -7,6 +7,7 @@ import { GROUPS, choiceField } from './setup-cards.js';
 import { pickFolder } from './folder-picker.js';
 import { depthLabel } from '../../interview/depth.js';
 import { CHATS } from './chat-services.js';
+import { labelForm } from './session-preview.js';
 
 const $ = (id) => document.getElementById(id);
 const TABS = ['interview', 'files', 'notifications', 'classification', 'sessions', 'review', 'sync', 'features'];
@@ -552,7 +553,7 @@ export function createGlobalSettings({ api, get, report, notifications, onFile, 
     const actions = el('div', null, 'interview-actions'); actions.append(...buttons, s);
     card.append(form, actions);
     categories.card.append(el('p', 'Category changes are saved with Save above and used by the preview below right away.', 'small muted'));
-    root.append(card, categories.card, sampleReview(values), setupCard(saved));
+    root.append(card, categories.card, calibrationCard(classifier.categories), sampleReview(values, classifier.categories.labelOptions), setupCard(saved));
   }
   // Categories (spec 17 section 9): fixed set, editable texts and thresholds; only changes are sent and stored.
   const SUBJECTS = [['assistant', 'Assistant reply', 'Judged from the prompt and the reply (the previous exchange is context); your reaction is not shown to Laya.'],
@@ -561,7 +562,7 @@ export function createGlobalSettings({ api, get, report, notifications, onFile, 
   function categoriesCard(overrides, info) {
     const card = el('section', null, 'card'), fields = [];
     card.append(el('h2', 'Categories'));
-    card.append(el('p', 'What each exchange is labelled with. The categories are fixed; their instructions, label or level descriptions and thresholds are yours to tune. Laya reads the descriptions as criteria. All categories are uncalibrated: their numbers are estimates.', 'small muted'));
+    card.append(el('p', 'What each exchange is labelled with. The categories are fixed; their instructions, label or level descriptions and thresholds are yours to tune. Laya reads the descriptions as criteria. A category is calibrated from 30 of your own labels (see Calibration below); until then it is marked uncalibrated and its numbers are estimates.', 'small muted'));
     const version = el('p', '', 'small muted');
     const showVersion = (hash) => { version.textContent = `Criteria version ${hash.slice(0, 12)} (covers the shared prompt guidance and every category text). Results saved with another version are kept; nothing is reclassified automatically.`; };
     showVersion(info.hash); card.append(version);
@@ -570,7 +571,8 @@ export function createGlobalSettings({ api, get, report, notifications, onFile, 
       const group = el('section', null, 'setup-step'); group.append(el('h3', title), el('p', help, 'small muted'));
       for (const [key, q] of Object.entries(info.defaults[subject])) {
         const change = overrides[subject]?.[key] ?? {};
-        const box = el('details'), summary = el('summary', `${key} · ${TYPES[q.type]}${q.direction ? ` · ${q.direction}` : ''} · uncalibrated`);
+        const cal = info.calibration?.categories?.[key], state = cal?.calibrated ? `calibrated (T ${cal.temperature}, ${cal.n} labels)` : `uncalibrated${cal ? ` (${cal.n} of ${info.calibration?.from ?? 30} labels)` : ''}`;
+        const box = el('details'), summary = el('summary', `${key} · ${TYPES[q.type]}${q.direction ? ` · ${q.direction}` : ''} · ${state}`);
         const form = el('div', null, 'classifier-form');
         const instructionLabel = el('label', 'Instruction'); instructionLabel.className = 'classifier-prompt';
         const instruction = area(change.instructions ?? q.instructions, info.limits.instructions, `${key} instruction`);
@@ -621,7 +623,38 @@ export function createGlobalSettings({ api, get, report, notifications, onFile, 
   const shown = (v) => v.unknown ? `${UNKNOWN[v.unknown]}${v.mass === undefined ? '' : ` (mass ${v.mass})`}`
     : v.score !== undefined ? `${v.score} (level ${v.level}${v.mass === undefined ? '' : `, mass ${v.mass}`})`
     : `${v.label}${v.p === undefined ? '' : ` (p ${v.p})`}`;
-  function sampleReview(values) {
+  // Calibration (spec 17 section 10): optional; fits one temperature per question from the exchanges you labelled.
+  const pct = (v) => v === null || v === undefined ? '—' : `${Math.round(v * 100)} %`;
+  const metricText = (type, m) => type === 'scale' ? `MAE ${m.mae ?? '—'} · within 1: ${pct(m.within1)} · NLL ${m.nll ?? '—'}`
+    : type === 'tag' ? `precision ${pct(m.precision)} · recall ${pct(m.recall)} · NLL ${m.nll ?? '—'}` : `accuracy ${pct(m.accuracy)} · NLL ${m.nll ?? '—'}`;
+  function calibrationCard(info) {
+    const card = el('section', null, 'card'), output = el('div'), status = el('p', '', 'small muted');
+    status.setAttribute('role', 'status');
+    card.append(el('h2', 'Calibration'),
+      el('p', `Optional. Label exchanges in the conversation reader (Profiling, open a conversation, "Label this exchange") or in the preview below. Calibrate runs Laya on those exchanges again, fits one temperature per question (0.5 to 5, minimum negative log-likelihood) and reports your agreement with Laya before and after. Temperature changes confidence, thresholds and scale scores, never the winning label. A category counts as calibrated from ${info.calibration?.from ?? 30} labels; labels are stored without text in classification-labels.json and ignored when the transcript changes.`, 'small muted'));
+    const run = button('Calibrate from my labels', async () => {
+      if (!confirm('Send the labelled exchanges to local Laya for calibration? Their text is read from your transcripts temporarily and is not saved.')) return;
+      run.disabled = true; status.className = 'small muted'; status.textContent = 'Sending labelled exchanges to local Laya…'; output.replaceChildren();
+      try {
+        const r = await api('classification-calibrate', { confirm: true });
+        status.textContent = r.message;
+        const rows = Object.entries(r.categories).map(([key, c]) => [key, c.type, c.n, c.calibrated ? `calibrated (T ${c.temperature})` : `uncalibrated (T ${c.temperature ?? '—'})`, metricText(c.type, c.before), metricText(c.type, c.after)]);
+        output.append(rows.length ? grid(['Category', 'Type', 'n', 'Status', 'Before', 'After'], rows) : el('p', 'No labelled exchange matched a readable transcript.', 'small muted'));
+        for (const [key, c] of Object.entries(r.categories)) {
+          if (c.type !== 'choice') continue;
+          const predicted = [...new Set(Object.values(c.before.confusion).flatMap((row) => Object.keys(row)))].sort();
+          const box = el('details'); box.append(el('summary', `${key}: confusion table (your label in rows, Laya in columns; identical before and after)`),
+            grid(['Your label', ...predicted], Object.entries(c.before.confusion).map(([truth, row]) => [truth, ...predicted.map((p) => row[p] ?? 0)])));
+          output.append(box);
+        }
+        (classifier.categories.calibration ??= { from: 30 }).categories = Object.fromEntries(Object.entries(r.categories).map(([key, c]) => [key, { n: c.n, temperature: c.temperature, calibrated: c.calibrated }]));
+      } catch (e) { status.textContent = e.message; status.className = 'small error-text'; }
+      finally { run.disabled = false; }
+    }, 'primary');
+    card.append(run, status, output);
+    return card;
+  }
+  function sampleReview(values, labelOptions) {
     const card = el('section', null, 'card'), samples = classifierSamples ?? [];
     card.append(el('h2', 'Try Laya on saved sessions'));
     card.append(el('p', 'Choose up to three sessions from your last scan. YAW sends up to three exchanges per session to local Laya (two requests each: assistant reply and user reaction), then shows per exchange both subjects side by side: scores with mass, labels with probability, tags, signals, the source of each value and short excerpts. This preview is not saved and does not train Laya.', 'small muted'));
@@ -658,6 +691,11 @@ export function createGlobalSettings({ api, get, report, notifications, onFile, 
                 ...exchange.user.tags.map((tag) => ['User reaction', tag.key, 'yes', SOURCES[tag.source]]),
               ]),
               el('p', `Signals: ${exchange.signals.interrupted ? 'interrupted' : 'not interrupted'} · ${exchange.signals.toolDenied ? 'a tool was denied' : 'no tool denied'} · ${exchange.signals.toolErrors} tool error(s) · response ${exchange.signals.responseMs === null ? 'time unknown' : `${(exchange.signals.responseMs / 1000).toFixed(1)} s`}`, 'small muted'));
+            const labels = el('div'), edit = button('Label this exchange', () => {
+              labels.replaceChildren(labelForm({ api, session: session.id, exchange: { i: exchange.i, labels: null }, options: labelOptions,
+                onSaved: () => labels.replaceChildren(el('p', 'Label saved (stored without text).', 'small muted')), onCancel: () => labels.replaceChildren() }));
+            }, '');
+            if (session.id && labelOptions) detail.append(edit, labels);
             section.append(detail);
           }
           if (session.truncated) section.append(el('p', 'Preview stopped at the three-exchange limit for this session.', 'small muted'));

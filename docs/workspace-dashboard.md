@@ -204,8 +204,9 @@ Sessions** only the open one. It uses the period chosen in the filter bar
 (**All** means everything). Hover a button for a short explanation. Results persist
 in `~/.yaw/session-analysis.json` (`YAW_HOME` overrides the directory), with
 private file permissions. Only metadata, aggregate lengths/timing, a content
-fingerprint, task snapshots and classification counts are saved: no conversation
-text or transcript paths.
+fingerprint, task snapshots and classification results (per-exchange labels with
+indices and fingerprints, and session roll-ups) are saved: no conversation text
+or transcript paths.
 
 If Refresh reports a request error, check the browser's network panel and
 ad-blocker log. Extensions such as uBlock Origin can block the dashboard's
@@ -299,39 +300,82 @@ The shared prompt guidance is editable and applied to each classification
 category; YAW continues to add its category labels and safety instructions.
 The **Try Laya on saved sessions** preview lists up to 30 recent sessions from
 the last Refresh. Select up to three and confirm to send up to three eligible
-turns per session to the local Laya service, using the current form values
-(saved or not). It shows short prompt/answer excerpts, Laya's top label and
-model confidence, the applied label, its source, and any UNKNOWN reason. Preview
-excerpts and predictions are temporary and are not saved. This is prompt
-calibration, not model training: it does not update Laya's weights or teach it
-from your choices. Use **Save** to keep prompt guidance for later evaluation.
+exchanges per session to the local Laya service, using the current form values
+(saved or not). It shows short prompt, reply and reaction excerpts and, per
+exchange, both subjects side by side: scores with mass, labels with
+probability, tags, signals and the source of each value. Preview excerpts and
+predictions are temporary and are not saved. The preview does not train Laya.
+Use **Save** to keep prompt guidance for later evaluation.
 
-YAW sends eligible prompt/answer turns plus the next prompt to
-`POST /v1/systemone`, selects `multilingual`, and requests the configured
-`max_len` (Laya caps it with `LAYA_MAX_TOKEN_BUDGET`). The preceding prompt and
-answer are also included when they fit in the same byte limit; optional context
-never causes an otherwise eligible turn to be skipped. Turns above the largest
-turn size are skipped, never silently shortened. The service must confirm
-untruncated multilingual inference and return valid choice probabilities.
-For outcome only, narrow English/German whole-message user verdict rules apply
-inside the existing classifier: for example, "that works" means `fulfilled`,
-"still broken" means `not_fulfilled`, and "cancel this task" means `abandoned`.
-Missing feedback and bare thanks remain `unknown`. Quotes, qualifications and
-additional requests do not match these rules; Laya handles those cases with
-explicit outcome criteria. Model predictions below the unchanged threshold become
-`unknown`. A rule never fabricates a model confidence: the preview retains the
-original model label and confidence alongside the applied label and source.
-Other classification categories continue to use Laya.
+Classification works per **exchange**: one human prompt, the assistant's reply
+and the next human prompt (the reaction). Non-human user lines (meta lines,
+command wrappers, command output, interrupt markers) are not prompts. YAW makes
+two requests per exchange to `POST /v1/systemone`, selecting `multilingual` and
+the configured `max_len`, each with the state as a JSON object:
 
-Profiling shows aggregate UNKNOWN reasons: model uncertainty, threshold rejection,
-or no user verdict. Older evaluations may have no recorded reason; use
-**Reclassify** on the matching local sessions to update them. Refresh alone does
-not reclassify. Only aggregate reason and rule-use counts are saved.
-Results count outcomes,
-sentiment, assistant behaviour and failure types per session; they are not
-verified task-success measurements. No raw model response or message text is
-saved. A fresh scan retains classifications only when its message fingerprint
-is unchanged.
+| Subject | Sent | Categories |
+|---|---|---|
+| Assistant reply | prompt and reply (the previous exchange as context when it fits); the reaction is not sent | `adherence` 1–5, `scope`, `admission` |
+| User reaction | reaction first, then prompt and the last 1,500 bytes of the reply | `verdict`, `frustration` 1–5, `complaint`, five yes/no tags |
+
+The last exchange of a session has no reaction. Exchanges above the byte limit
+are skipped, never silently shortened. The service must confirm untruncated
+multilingual inference and return valid probabilities. Scales are asked as
+five-level choices; the score is the probability-weighted level, and a result
+below the threshold on two neighbouring levels is `unknown`.
+
+Obvious cases are decided without the model. Every value stores its source and
+the order is signal, then rule, then model; model values are shown as estimates.
+
+- **Signals** from the transcript: interrupted, tool denied, tool errors, response time.
+- **Rules** for explicit English and German wording: verdicts ("that works",
+  "still broken", "cancel this task", reverts, "not what I asked"), revert,
+  shouting or profanity, a repeated or cited instruction, an admitted error in
+  the reply, and a frustration floor. Text in code is ignored.
+- `adherence`, `scope` and `complaint` have no rules and are always estimates.
+
+**Global / Settings / Classification** has a **Categories** card: per category
+the instruction, label or level descriptions and threshold are editable, with
+**Reset**; signals and rules are listed read-only. Only changed texts are
+saved. A criteria version (hash of every effective text) is stored with each
+result; Profiling marks results saved with older criteria and offers
+**Reclassify** for that session. Nothing is reclassified automatically.
+
+The session roll-up (final verdict, success, acceptance, adherence, frustration
+peak and mean, escalation, apology loop, label counts) is computed from the
+exchange labels without a model call. Profiling and its conversation reader use
+these fields; saved schema 1 results show as legacy classification.
+
+### Label exchanges and calibrate (optional)
+
+Nothing requires labelling. To measure how often Laya agrees with you:
+
+1. Open a conversation in **Global / Profiling** and press **Label this
+   exchange** under a prompt (or use the same button in the preview). Set
+   verdict, frustration 1–5 and adherence 1–5; scope, admission, complaint and
+   tags are optional. Labels are saved in `~/.yaw/classification-labels.json`
+   as session ID, exchange index, fingerprint and labels, with no text. A label
+   whose fingerprint no longer matches the transcript is ignored.
+2. Press **Calibrate from my labels** in the **Calibration** card and confirm.
+   YAW reads the labelled exchanges temporarily, asks Laya again for raw
+   probabilities and fits one temperature per question by grid search (0.5 to 5
+   in steps of 0.25, minimum negative log-likelihood). The temperature rescales
+   probabilities as `p' ∝ p^(1/T)`: it changes confidence, thresholds and scale
+   scores, never the winning label.
+3. The report shows per category the number of labels and, before and after
+   calibration, choice accuracy with a confusion table, scale mean absolute
+   error and within-1 rate, and tag precision and recall.
+
+A category is **calibrated** from 30 labels and its temperature is then applied
+to later classification runs (the result stores the calibration ID); below 30
+labels it is marked **uncalibrated** and nothing is applied. This is
+calibration of confidence only. It does not train Laya or change its weights.
+
+Only counts, scores, indices and fingerprints are saved: no raw model response,
+excerpt or message text. Sync exports session roll-ups and counts, never
+exchange indices or fingerprints. Results are not verified task-success
+measurements. A fresh scan retains classifications only when its message
+fingerprint is unchanged.
 
 ## Telegram and comfort
 
