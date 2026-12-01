@@ -43,7 +43,7 @@ export async function offerKickoff({ io, root, manifest }) {
 export function kickoffParts({ root, manifest }) {
   const doc = readAnswers(root);
   const modules = enabledModules(manifest);
-  const mode = tasksMode(doc.answers, { teamModule: modules.includes('team') });
+  const mode = tasksMode(doc.answers);
   const previousPlan = readFoundationFile(root, PLAN_FILE) ?? '';
   const context = foundationContext({ root });
   let plan = null;

@@ -131,11 +131,53 @@ test('card: named Workflow rules and explains what it enforces and when', () => 
 });
 
 test('solo project: the module applies and the ruleset asks for no approval', async () => {
-  const root = await project({ team: 'solo', extra: '  tasks.use-github: true\n' });
+  const root = await project({ team: 'solo', extra: '  tasks.use-github: true\n  tasks.mode: github\n' });
   const github = parse(readTree(root)['.yaw/github.yaml']);
   assert.equal(github.rules.requireIssue, true);
   assert.equal(github.rules.approvals, 0, 'nobody else can approve a solo project');
   assert.deepEqual(github.rules.requiredChecks, ['quality-gate', 'secret-scan', 'pr-policy']);
+});
+
+test('local tasks: the rule stays, the issue is a task id; no pr-policy workflow and no required pr-policy check', async () => {
+  const root = await project({ team: 'solo', extra: '  tasks.use-github: true\n  tasks.mode: local\n' });
+  const tree = readTree(root);
+  assert.equal(tree['.github/workflows/pr-policy.yml'], undefined);
+  assert.deepEqual(parse(tree['.yaw/github.yaml']).rules.requiredChecks, ['quality-gate', 'secret-scan']);
+  assert.equal(JSON.parse(tree['.yaw/manifest.json']).modules.tasks.mode, 'local');
+  const { commitMsg } = lefthookScripts(root);
+  const check = (message) => {
+    const file = join(tmp('yaw-msg-'), 'COMMIT_EDITMSG');
+    writeFileSync(file, message);
+    return run('/bin/sh', ['-c', commitMsg.replaceAll('{1}', file)], { cwd: root }).status;
+  };
+  assert.equal(check('feat: login\n\nRefs T-012\n'), 0);
+  assert.equal(check('feat: login\n\nRefs #34\n'), 0);
+  assert.equal(check('feat: login\n'), 1);
+});
+
+test('both tasks: pr-policy is rendered and required; commit-msg accepts a task id or an issue number', async () => {
+  const root = await project({ team: 'solo', extra: '  tasks.use-github: true\n  tasks.mode: both\n' });
+  const tree = readTree(root);
+  assert.match(tree['.github/workflows/pr-policy.yml'], /^name: pr-policy$/m);
+  assert.deepEqual(parse(tree['.yaw/github.yaml']).rules.requiredChecks, ['quality-gate', 'secret-scan', 'pr-policy']);
+  assert.equal(JSON.parse(tree['.yaw/manifest.json']).modules.tasks.mode, 'both');
+  const { commitMsg } = lefthookScripts(root);
+  const check = (message) => {
+    const file = join(tmp('yaw-msg-'), 'COMMIT_EDITMSG');
+    writeFileSync(file, message);
+    return run('/bin/sh', ['-c', commitMsg.replaceAll('{1}', file)], { cwd: root }).status;
+  };
+  assert.equal(check('feat: login\n\nRefs T-012\n'), 0);
+  assert.equal(check('feat: login\n\nRefs #34\n'), 0);
+  assert.equal(check('feat: login\n'), 1);
+});
+
+test('GitHub tasks: a task id alone does not satisfy the commit-msg rule', async () => {
+  const root = await project({ team: 'solo', extra: '  tasks.use-github: true\n  tasks.mode: github\n' });
+  const { commitMsg } = lefthookScripts(root);
+  const file = join(tmp('yaw-msg-'), 'COMMIT_EDITMSG');
+  writeFileSync(file, 'feat: login\n\nRefs T-012\n');
+  assert.equal(run('/bin/sh', ['-c', commitMsg.replaceAll('{1}', file)], { cwd: root }).status, 1);
 });
 
 test('selection: preselected in Standard and Full for a team, never in Quick or for a solo project', () => {
@@ -397,6 +439,16 @@ test('sync: main, clean and behind is fast-forwarded; my issues and PRs are list
   assert.match(text, /My pull requests: #38 Fix x \(checks failing\); #39 Y \(changes requested\)/);
   assert.ok(!text.includes('\u001b'), 'no control characters from GitHub reach the terminal');
   assert.equal(r.gh.calls().length, 3);
+});
+
+test('sync: local tasks mode shows no issue-branch note and makes no GitHub call', async () => {
+  const r = await repo({ team: 'solo', extra: '  tasks.mode: local\n' });
+  const result = await sessionStart({ root: r.root, env: r.env });
+  const text = result.lines.join('\n');
+  assert.match(text, /^YAW workflow · main: /);
+  assert.ok(!text.includes('edits need an issue branch'));
+  assert.equal(result.data, null);
+  assert.equal(r.gh.calls().length, 0, 'no gh call in local mode');
 });
 
 test('sync: a dirty tree is not pulled; a diverged branch is reported; a feature branch is told how far main moved', async () => {

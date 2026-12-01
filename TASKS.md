@@ -36,31 +36,47 @@
 - **Priority:** P2
 - **Model / effort:** sonnet · effort: medium
 - **Spec:** kickoff/02-setup-flow.md
-- **Resume point:** Rerun just check after the existing suite failures are resolved, then close T-075.
+- **Resume point:** Resolve or confirm the pre-existing failures (T-061/T-063), then rerun just check and task done
 - **Journal:**
   - 2026-11-18 Implemented Git-optional purpose, isolated browser startup, and restored the missing browser module. Targeted tests and headless Chrome checks pass.
   - 2026-11-18 Implementation and scoped review complete. Headless Chrome verified delayed startup, retry and blank-purpose Apply with the README preserved. just check reports 54 failures, including six surrounding tests reproduced on HEAD.
+  - 2026-11-25 just check 2026-11-25: still 27 failures (known categories), none in setup-browser or Git-purpose tests; cannot close yet
 
-### T-086 Setup spec prompt makes assumptions - add a clarify-first rule — in progress (0 %)
+### T-086 Setup spec prompt makes assumptions - add a clarify-first rule — in progress (90 %)
 - **Priority:** P1
 - **Model / effort:** sonnet · effort: medium
-- **Resume point:** Review the wording in a real chat; run just check; then just task done T-086
+- **Resume point:** Run one real setup chat to check the clarify-first wording, then task done
 - **Journal:**
   - 2026-11-21 Setup prompts: the interview and foundation prompts now say do not assume and ask at the smallest doubt, one question at a time; setup-api test updated; focused setup tests 18/18. Full just check not run.
+  - 2026-11-25 Wording confirmed in core/lib/setup-prompts.js; setup-api test passes; just check: no setup-api failures. Real-chat review still pending (manual)
 
-### T-059 Update tests stale after "settings default to team" — in progress (0 %)
+### T-059 Update tests stale after "settings default to team" — in progress (90 %)
 - **Brief:** the listed tests pass and match the agreed team default
 - **Priority:** P1
 - **Model / effort:** middle tier (Sonnet) · effort: medium
-- **Resume point:** Decide ADR superseding ADR-0134; run just check; commit if asked; then task done
+- **Resume point:** Confirm the remaining 23 failures are the known T-061/T-063/T-062 categories, then task done
 - **Journal:**
   - 2026-11-21 Stale team-default tests updated (14 listed pass); ADR-0134 is stale, supersede decision pending
+  - 2026-11-25 just check 2026-11-25: 27 failing, 1383 pass. Two team-default tests still stale under ADR-0139 (setup-interview.test.js:153 and the "init no longer offers a separate personal onboarding menu" test); rest are the known T-061/T-063/T-062 categories
+  - 2026-11-26 2026-11-26 Updated the two stale team-default tests to ADR-0139 (test/setup-interview.test.js); setup-interview 14/14 pass. just check: 23 failing, 1387 pass (was 27); setup-interview not among failures
+
+### T-087 Workflow rules with local tasks; Settings project-structure panel with card filter and per-setting file preview — in progress (90 %)
+- **Priority:** P2
+- **Model / effort:** sonnet · effort: high
+- **Resume point:** Run just check and a review, then just task done T-087
+- **Journal:**
+  - 2026-11-28 Step 1 done: ADR-0140; tasksMode ignores the team module; local variant of commit-msg, pr-policy, github.yaml checks, session sync; tests in modules/team/tests. Known unrelated failures: interview-full expertise test, smoke tests, manifest/comfort tests
+  - 2026-11-28 Step 2 code done: project structure dock shown in the settings form; tree shows all files there (showAll). Not verified in a browser yet
+  - 2026-11-28 Steps 3+4 code done: pin filter (card click, Show all, Esc), setting-effect action (module on/off, yes/no, choice) with changed-lines view in the preview pane; tests in form-ui.test.js; not yet verified in a browser
+  - 2026-11-28 Verified in Chrome (settings Project tab): dock visible, card click pins filter (6 files for Workflow rules), file preview shows +/- lines; switch click keeps pin, card click toggles. Pending: just check, review
+
+### T-061 Investigate unrelated test failures — in progress (0 %)
+- **Brief:** each failure has a cause and a fix or a task
+- **Priority:** P2
+- **Model / effort:** middle tier (Sonnet) · effort: medium
+- **Resume point:** Started; nothing logged yet.
 
 ## Backlog
-- T-061 Investigate unrelated test failures — latest check still fails hook fixture normalization (see T-047), the AGENTS.md instruction budget, CLI secret entry, dogfood manifest and wrapper checks, "Learn is gone", comfort hooks, host provisioning, and setup opt-in and secret validation
-  priority: P2
-  model: middle tier (Sonnet) · effort: medium
-  acceptance: each failure has a cause and a fix or a task
 - T-062 Fix sync-check (map-check) — the latest run reports stale Claude, GitHub, examples, modules and profiles sections and uncovered .agents/ files. It also warns about 15 placeholder area descriptions and missing references in ADR-0133, ADR-0063 and ADR-0097
   priority: P2
   model: low tier (Haiku) · effort: low
@@ -160,5 +176,8 @@
   model: sonnet · effort: medium
   spec: kickoff/02-setup-flow.md
   acceptance: Show an unchecked Save as preset checkbox and Apply as the main action. Replace the standalone Save draft and Save preset buttons on this step. Save a preset only by explicit opt-in on a successful Apply and report any save error separately. Existing drafts and presets remain loadable. Cover cancel, failed Apply and both checkbox states.
+- T-088 Kotlin/Java profiles: engineering.md stack rule names a source folder (java/) that does not match where the profile scaffold puts code; check which location setting is used
+  priority: P2
+  model: sonnet · effort: medium
 
 ## Done → TASKS.archive.md

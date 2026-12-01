@@ -197,7 +197,7 @@ Keep `LAYA_HOST=127.0.0.1`; otherwise Laya listens on your network. Then open **
 
 ### Notifications
 
-### Learn from your sessions
+### Profile your sessions
 
 ## See the setup
 

@@ -2,6 +2,9 @@
 # `check` needs the Android SDK (Android Lint and the compile need the platform jars) but no emulator, no device,
 # no keystore and no store account; the network is only the Gradle distribution and Maven dependencies (ADR-0040).
 
+# A JAVA_HOME that points at a removed JDK makes gradlew exit before it looks at PATH. Replace it with an installed JDK 17+ (macOS `java_home`); if none is found it becomes empty, so gradlew falls back to `java` on PATH.
+export JAVA_HOME := `h="${JAVA_HOME:-}"; if [ -n "$h" ] && [ ! -x "$h/bin/java" ]; then /usr/libexec/java_home -v 17+ 2>/dev/null || true; else printf %s "$h"; fi`
+
 # JDK >= 17 and an intact Gradle wrapper (no symlinks); then the wrapper is made executable. The SDK comes from ANDROID_HOME or local.properties (Gradle reports it if missing).
 setup: _wrapper
     @v=$(java -version 2>&1 | sed -n 's/.*version "\([0-9]*\).*/\1/p' | head -1); if [ -z "$v" ] || [ "$v" -lt 17 ]; then echo "setup: JDK 17 or newer is required, found: ${v:-none}" >&2; exit 1; fi

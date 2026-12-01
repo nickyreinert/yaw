@@ -29,7 +29,7 @@ test('every fixture normalises to a valid event record that holds no content', (
     assert.equal(ev.agent, f.agent, `${f.agent}/${f.name}: agent detected`);
     assert.equal(ev.event, f.event);
     assert.equal(ev.sessionId, f.payload.session_id);
-    assert.equal(ev.cwd, '/home/user/projects/photo-renamer');
+    assert.equal(ev.cwd, f.payload.cwd ?? '/home/user/projects/photo-renamer'); // real captures (T-047) carry their own cwd
     const rec = record(ev, { result: null, hookMs: 3 });
     assert.deepEqual(schemas().validate('hook-event.schema.json', rec), [], `${f.agent}/${f.name}`);
     const text = JSON.stringify(rec);

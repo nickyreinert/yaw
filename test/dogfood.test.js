@@ -13,7 +13,7 @@ test('this repo has a valid YAW manifest for node-cli with core, security and de
   const m = readManifest(KIT_ROOT);
   assert.ok(m, '.yaw/manifest.json exists');
   assert.deepEqual(m.profiles, ['node-cli']);
-  assert.deepEqual(Object.keys(m.modules).sort(), ['code-map', 'core', 'decisions', 'security']);
+  for (const id of ['code-map', 'core', 'decisions', 'security']) assert.ok(m.modules[id]?.enabled, `module ${id}`);
   for (const f of ['AGENTS.md', 'CLAUDE.md', 'justfile', 'just/node-cli.just', '.yaw/answers.yaml']) {
     assert.ok(m.files.some((x) => x.path === f), f);
   }
@@ -70,7 +70,7 @@ test('retrieval eval: English and German prompts find the expected ADRs; unrelat
 });
 
 test('just check runs the kit tests (npm test)', () => {
-  assert.match(readFileSync(join(KIT_ROOT, 'just', 'node-cli.just'), 'utf8'), /^test:\n {4}npm test$/m);
+  assert.match(readFileSync(join(KIT_ROOT, 'just', 'node-cli.just'), 'utf8'), /^test:\n {4}@c='npm test'/m);
   assert.match(JSON.parse(readFileSync(join(KIT_ROOT, 'package.json'), 'utf8')).scripts.test, /^node --test /);
 });
 

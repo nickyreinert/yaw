@@ -87,7 +87,7 @@ test('CLI secret entry uses hidden input and keeps values out of answers, logs a
   assert.equal(statSync(join(root, '.env')).mode & 0o777, 0o600);
   assert.doesNotMatch(stdout.text() + stderr.text(), /CLI_SECRET_CANARY_81cf/);
   assert.doesNotMatch(readFileSync(join(root, '.yaw/answers.yaml'), 'utf8'), /CLI_SECRET_CANARY_81cf/);
-  // T-027: only the personal settings are saved, without the secret.
-  assert.deepEqual(readdirSync(join(home, '.yaw')), ['user-profile.yaml']);
-  assert.doesNotMatch(readFileSync(join(home, '.yaw/user-profile.yaml'), 'utf8'), /CLI_SECRET_CANARY_81cf/);
+  // Every setting is team by default (0de9735), so nothing personal is saved; whatever exists holds no secret.
+  const userDir = join(home, '.yaw');
+  for (const f of existsSync(userDir) ? readdirSync(userDir) : []) assert.doesNotMatch(readFileSync(join(userDir, f), 'utf8'), /CLI_SECRET_CANARY_81cf/);
 });

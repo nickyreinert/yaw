@@ -228,8 +228,7 @@ export function renderTasks(ledger) {
 // Without GitHub tasks stay local, including teams using a local Git remote.
 export const TASK_MODES = ['local', 'github', 'both'];
 
-export function tasksMode(answers = {}, { teamModule = false } = {}) {
-  if (teamModule) return 'github';
+export function tasksMode(answers = {}) {
   if (answers['tasks.use-github'] === false) return 'local';
   if ((answers['idea.team'] ?? 'solo') !== 'solo') return 'github';
   const mode = answers['tasks.mode'];

@@ -15,6 +15,8 @@ import { closeSync, constants, fstatSync, lstatSync, mkdirSync, openSync, readSy
 import { isAbsolute, join } from 'node:path';
 import { ghAsync } from '../../../core/lib/gh.js';
 import { yawHome } from '../../../core/hooks/dispatch.js';
+import { ProjectError, readAnswers } from '../../../core/render/project.js';
+import { tasksMode } from '../../../core/lib/tasks.js';
 import { branchState, diverged, makeGit } from './git.js';
 
 export const CACHE_MS = 5 * 60 * 1000;
@@ -168,6 +170,9 @@ export async function sessionStart({ root, env = process.env, now = new Date(), 
   const git = makeGit(root, env);
   let state = branchState(root, git);
   if (!state) return null;
+  // Local tasks live in TASKS.md: no issue branch to require and nothing to read from GitHub.
+  let local = false;
+  try { local = tasksMode(readAnswers(root, { env }).answers) === 'local'; } catch (e) { if (!(e instanceof ProjectError) || !/ is missing$/.test(e.message)) throw e; /* no answers file: GitHub reads as before */ }
   const lines = [];
   const hasOrigin = git(['remote', 'get-url', 'origin']).status === 0;
   let fetched = false;
@@ -199,7 +204,7 @@ export async function sessionStart({ root, env = process.env, now = new Date(), 
     notes.push(state.ahead > 0 ? `${plural(state.ahead, 'commit')} not pushed yet` : `up to date with ${state.upstream}`);
   }
   if (state.behindDefault > 0) notes.push(`${plural(state.behindDefault, 'commit')} behind ${state.defaultBranch}: rebase or merge when it suits you (never automatic)`);
-  if (state.branch !== '' && (state.branch === state.defaultBranch || state.issue === null)) notes.push('edits need an issue branch: just task start <#>');
+  if (!local && state.branch !== '' && (state.branch === state.defaultBranch || state.issue === null)) notes.push('edits need an issue branch: just task start <#>');
   lines.push(`YAW workflow · ${where}: ${notes.join('; ')}`);
 
   // GitHub, cached for 5 minutes; offline the last result is shown with its time.
@@ -207,6 +212,7 @@ export async function sessionStart({ root, env = process.env, now = new Date(), 
   let cached = readCache(file);
   let offline = null;
   const fresh = cached && now - new Date(cached.at) >= 0 && now - new Date(cached.at) < CACHE_MS;
+  if (local) return { lines, state, data: null, at: null, offline: null };
   if (!fresh && hasOrigin) {
     if (!fetched) {
       offline = 'offline';

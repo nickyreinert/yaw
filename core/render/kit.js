@@ -386,14 +386,15 @@ export function templateContext({ kitRoot, answersDoc, modules, definitions }) {
       ? (loadProfile(kitRoot, name).dependencyEcosystems ?? []).map((ecosystem) => ({
         ecosystem, directory: profiles.length > 1 ? `/${name}` : '/',
       })) : [])),
-    // Explicit GitHub team enforcement also overrides a solo project's local task default.
-    tasks: taskFlags(tasksMode(flat, { teamModule: modules.includes('team') })),
+    tasks: taskFlags(tasksMode(flat)),
     // ADR-0030: the comfort features the user picked. Only the status line is a committed setting, and it is
     // personal, so it is committed only when the project switched user.comfort to team (ADR-0013, T-027); hooks
     // are registered for everyone and decide at run time, from the user's own configuration, what to do.
     comfort: comfortFlags(flat['user.comfort'], flat['user.agents'] ?? [], share.comfort),
     // ADR-0031: the team module adds its pr-policy check to the required checks of .yaw/github.yaml.
     teamModule: modules.includes('team'),
+    // The pr-policy check needs a GitHub issue; with local tasks the issue is a task id and the check is not installed.
+    prPolicy: modules.includes('team') && tasksMode(flat) !== 'local',
     // Approvals need other people: the workflow rules of a solo project ask for none (a ruleset without bypass would lock the author out).
     teamPeople: deriveFacts(flat).team === true,
     // ADR-0033: git-hooks adds the code-map pre-commit job when the code-map module is installed.

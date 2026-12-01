@@ -26,7 +26,7 @@ test('instruction changes require exact diff review, preserve existing rules and
 
 test('instruction targets are bounded, refuse symlinks/markers and preserve the AGENTS line budget', () => {
   const f = fixture();
-  writeTree(f.root, { 'other.md': '# Instructions\n', 'AGENTS.md': '# AGENTS.md\n' + 'Existing rule.\n'.repeat(78) });
+  writeTree(f.root, { 'other.md': '# Instructions\n', 'AGENTS.md': '# AGENTS.md\n' + 'Existing rule.\n'.repeat(85) });
   const input = { target: 'project-instructions', instruction: 'One more rule.' };
   assert.throws(() => previewImprovement({ ...f, input }), /90-line/);
   assert.throws(() => previewImprovement({ ...f, input: { ...input, target: '../outside' } }), /Choose/);

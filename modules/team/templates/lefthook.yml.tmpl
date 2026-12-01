@@ -7,6 +7,11 @@ commit-msg:
         msg="{1}"
         # Messages git writes itself (merge, revert) and fixup/squash commits pass; the rest needs "#<n>".
         if head -n 1 "$msg" | grep -Eq '^(Merge |Revert "|fixup! |squash! |amend! )'; then exit 0; fi
+<% if tasks.github %>
         if grep -v '^#' "$msg" | grep -Eq '#[0-9]+'; then exit 0; fi
         echo 'workflow rules: the commit message names no issue; add "Refs #<n>" (just commit adds it)' >&2
+<% else %>
+        if grep -v '^#' "$msg" | grep -Eq '(#|T-)[0-9]+'; then exit 0; fi
+        echo 'workflow rules: the commit message names no issue; add "Refs T-<n>" (a task id from TASKS.md) or "Refs #<n>"' >&2
+<% end %>
         exit 1

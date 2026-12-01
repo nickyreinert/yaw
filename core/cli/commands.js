@@ -5,6 +5,7 @@ import { KIT_ROOT, kitVersion } from '../render/kit.js';
 import { STRATEGIES } from '../render/reconcile.js';
 import { addModule, enabledModules, fileStates, moduleQuestions, planAdd, planRemove, readAnswers, removeModule, renderProject, requireManifest, updateProject } from '../render/project.js';
 import { runInterview, whenMatches } from '../interview/engine.js';
+import { tasksMode } from '../lib/tasks.js';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { confirm } from './prompt.js';
@@ -108,7 +109,9 @@ export async function add({ values, positionals, io }) {
     }
   }
   io.stdout.write(`\nyaw add ${module}\n`);
-  if (module === 'team') io.stdout.write('  note: team enforcement uses GitHub issues and shared instructions; existing local tasks are not migrated. Review them before running yaw task sync.\n');
+  if (module === 'team') io.stdout.write(tasksMode({ ...answersDoc.answers, ...newAnswers }) === 'github'
+    ? '  note: team enforcement uses GitHub issues and shared instructions; existing local tasks are not migrated. Review them before running yaw task sync.\n'
+    : '  note: the rule \"no change without an issue\" uses your task setting: with local tasks a commit names a task id (Refs T-012).\n');
   // A question hidden by `when` (for example the team questions on a solo project) is listed, not dropped silently.
   const seenAnswers = { ...answersDoc.answers, ...newAnswers };
   for (const q of questions) {

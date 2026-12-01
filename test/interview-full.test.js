@@ -179,8 +179,9 @@ test('yaw add team on a solo project fits the budget with communication rules in
   assert.ok(agents.trimEnd().split('\n').length <= 90);
   assert.match(agents, /Chat in "de"/);
   assert.match(agents, /Ask before risky/);
-  assert.equal(readManifest(r.cwd).modules.tasks.mode, 'github');
-  assert.match(stdout.text(), /existing local tasks are not migrated/);
+  // ADR-0140: the team module follows the task setting; a solo project that chose local tasks keeps them.
+  assert.equal(readManifest(r.cwd).modules.tasks.mode, 'local');
+  assert.match(stdout.text(), /with local tasks a commit names a task id/);
   assert.match(stdout.text(), /not asked team\.session-context: applies only when .*; the default is true {2}\(default\)/);
 });
 
@@ -193,8 +194,8 @@ test('expertise: each level is recorded; the level changes how the interview is 
   }
   const shown = (level) => runs[level].prompter.shown.join('');
   // layperson: help of a question is shown without asking; F questions take their default
-  assert.match(shown('layperson'), /Saved as the project purpose in AGENTS.md/);
-  assert.doesNotMatch(shown('expert'), /Saved as the project purpose in AGENTS.md/);
+  assert.match(shown('layperson'), /A supplied purpose is saved in AGENTS.md/);
+  assert.doesNotMatch(shown('expert'), /A supplied purpose is saved in AGENTS.md/);
   assert.equal(runs.layperson.doc.answers['team.session-context'], true);
   assert.match(shown('layperson'), /Tell the agent the active issue/);
   assert.match(shown('intermediate'), /Tell the agent the active issue/);

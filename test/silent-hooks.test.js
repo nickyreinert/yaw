@@ -41,7 +41,8 @@ test('comfort hooks: never additionalContext; only systemMessage / terminalSeque
     const r = await run(p, f);
     assert.equal(r.code, 0);
     assert.doesNotMatch(r.stdout, /additionalContext|permissionDecision|leak|probe context/, `${f.agent}/${f.name}`);
-    if (f.agent === 'copilot') assert.equal(r.stdout, '', `copilot/${f.name}: no user messages for Copilot`);
+    if (!EVENTS.includes(f.event)) assert.equal(r.stdout, '', `${f.agent}/${f.name}: the probe has no hook on this event`); // PostToolUse captures (T-047)
+    else if (f.agent === 'copilot') assert.equal(r.stdout, '', `copilot/${f.name}: no user messages for Copilot`);
     else {
       const out = JSON.parse(r.stdout);
       assert.deepEqual(Object.keys(out).sort(), f.agent === 'claude' ? ['systemMessage', 'terminalSequence'] : ['systemMessage'], `${f.agent}/${f.name}`);

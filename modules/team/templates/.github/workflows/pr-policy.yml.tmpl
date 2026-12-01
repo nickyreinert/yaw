@@ -1,3 +1,5 @@
+<% if tasks.local %>
+<% else %>
 # pr-policy.yml (team module, ADR-0031). Phase 1 checks one rule (BD3): the pull request links an open issue of
 # this repository (closingIssuesReferences, e.g. "Closes #34" in the description, which `just pr` writes). The job name pr-policy
 # is the contract with the branch ruleset (`just gh-protect`): do not rename it.
@@ -40,3 +42,4 @@ jobs:
             exit 1
           fi
           echo "pr-policy: links the open issue(s) $open"
+<% end %>

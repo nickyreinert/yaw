@@ -91,7 +91,7 @@ function projectSection(root) {
     agents: answers['user.agents'] ?? manifest.agents ?? [],
     profiles: doc.proposal?.profiles ?? [],
     modules,
-    tasks: modules.includes('tasks') ? tasksMode(answers, { teamModule: modules.includes('team') }) : null,
+    tasks: modules.includes('tasks') ? tasksMode(answers) : null,
   };
 }
 

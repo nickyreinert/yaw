@@ -950,6 +950,17 @@ body.interview-focus .workspace { --workspace-inset: 0px; }
 .project-structure-heading .tree-toggle { display: inline-flex; margin-left: auto; }
 .project-structure-heading .tree-toggle .decision-icon { width: 13px; height: 13px; color: inherit; }
 .project-structure-heading[aria-expanded=true] .tree-toggle .decision-icon { transform: rotate(180deg); }
+.project-file-effect { flex: 1; min-height: 0; overflow: auto; font: 11px/1.5 var(--mono); }
+.project-file-effect[hidden], .project-file-full[hidden] { display: none; }
+.project-file-effect .effect-line { white-space: pre-wrap; overflow-wrap: anywhere; padding: 0 4px; }
+.project-file-effect .effect-add { background: #dff3e6; }
+.project-file-effect .effect-del { background: #f9dde3; text-decoration: line-through; opacity: .8; }
+.project-structure .project-file-full { margin: 2px 0 4px; padding: 1px 8px; border: 1px solid var(--console-line); border-radius: 3px; background: var(--console-bg); color: inherit; font: inherit; box-shadow: none; }
+.project-tree-filter { display: flex; align-items: center; gap: 12px; padding: 4px 12px; border-top: 1px solid var(--console-line); background: var(--console-selected); }
+.project-tree-filter[hidden] { display: none; }
+.project-tree-filter-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.project-structure .project-tree-filter-clear { margin-left: auto; padding: 1px 8px; border: 1px solid var(--console-line); border-radius: 3px; background: var(--console-bg); color: inherit; font: inherit; box-shadow: none; }
+.module-card { cursor: pointer; }
 .project-tree-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); height: min(28dvh, 240px); max-height: min(28dvh, 240px); border-top: 1px solid var(--console-line); }
 .project-structure .project-tree-items { display: block; align-content: start; overflow: auto; min-height: 0; padding: 4px 8px; }
 .project-structure .review-branch { border: 0; border-left: 1px solid var(--console-line); border-radius: 0; background: none; }

@@ -148,18 +148,18 @@ test('saved layperson expertise keeps Full F-question behavior in sync with the 
   assert.deepEqual(result.doc.answers, cli.answers);
 });
 
-// T-027 (ADR-0134): a personal setting lives only in ~/.yaw/user-profile.yaml, so editing shows the saved personal
-// value; only a setting switched to team keeps a project value of its own.
-test('editing reads personal settings from the profile; a setting switched to team keeps the project value', async () => {
+// ADR-0139: every setting is team by default and lives in .yaw/answers.yaml; a preference switched to personal
+// (scopes map) is read from ~/.yaw/user-profile.yaml instead, and the project file keeps no value for it.
+test('editing reads a personal-switched setting from the profile; a team setting keeps the project value', async () => {
   const f = fixture(); save(f, { 'user.language': 'en' });
   assert.equal((await cli(f, prompts())).code, 0);
   const before = readFileSync(join(f.root, '.yaw/answers.yaml'), 'utf8');
-  assert.doesNotMatch(before, /user\.language/);
+  assert.match(before, /user\.language: en/);
   save(f, { 'user.language': 'de' });
+  writeFileSync(join(f.root, '.yaw/answers.yaml'), before.replace(/^\s*user\.language: en\n/m, '').replace(/^proposal:/m, 'scopes:\n  user.language: personal\nproposal:'));
   const model = createFormModel({ ...f, edit: true, sections: ['user'] });
   assert.equal(model.preview(model.initial).answers['user.language'], 'de');
-  assert.equal(readFileSync(join(f.root, '.yaw/answers.yaml'), 'utf8'), before);
-  writeFileSync(join(f.root, '.yaw/answers.yaml'), before.replace('answers:\n', 'answers:\n  user.language: fr\n').replace(/^proposal:/m, 'scopes:\n  user.language: team\nproposal:'));
+  writeFileSync(join(f.root, '.yaw/answers.yaml'), before.replace(/^\s*user\.language: en\n/m, '').replace('answers:\n', 'answers:\n  user.language: fr\n').replace(/^proposal:/m, 'scopes:\n  user.language: team\nproposal:'));
   const shared = createFormModel({ ...f, edit: true, sections: ['user'] });
   assert.equal(shared.preview(shared.initial).answers['user.language'], 'fr');
 });
@@ -235,8 +235,9 @@ test('init no longer offers a separate personal onboarding menu', async () => {
   assert.equal(r.code, 0, r.err);
   assert.doesNotMatch(p.shown.join(''), /u\) Review|Review and save personal settings/);
   assert.match(r.out, /No personal defaults set/);
-  // T-027: the personal answers of the setup are saved to the profile, never to the repository.
-  assert.equal(existsSync(join(f.env.HOME, '.yaw/user-profile.yaml')), true);
+  // ADR-0139: settings are team by default; no profile is written unless a setting is switched to personal.
+  assert.equal(existsSync(join(f.env.HOME, '.yaw/user-profile.yaml')), false);
+  assert.match(readFileSync(join(f.root, '.yaw/answers.yaml'), 'utf8'), /user\.language/);
 });
 
 test('runtime context hides irrelevant hosting/cost answers and preserves valid Kotlin dependency choices', () => {

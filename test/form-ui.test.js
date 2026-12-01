@@ -709,6 +709,24 @@ test('web API: console file previews return full text through authenticated, rea
   assert.equal(protectedFile.status, 403);
 });
 
+test('web API: setting effects name the lines a module or question writes in a file, read-only', async (t) => {
+  const f = await serverFixture(t);
+  const before = readTree(f.root);
+  const effect = async (path, target) => (await (await f.post('setting-effect', { setup: setup(), path, effect: target })).json()).effect;
+  const agents = await effect('AGENTS.md', { module: 'tasks' });
+  assert.equal(agents.kind, 'lines');
+  assert.deepEqual(agents.labels, ['on', 'off']);
+  assert.ok(agents.lines.some((line) => line.op === '+' && /task/i.test(line.text)), 'lines only the module writes');
+  assert.ok(!agents.lines.some((line) => line.op === '-'));
+  const whole = await effect('TASKS.md', { module: 'tasks' });
+  assert.deepEqual([whole.kind, whole.only], ['whole', 'on']);
+  assert.equal((await effect('justfile', { module: 'comfort' })).kind, 'none');
+  assert.equal((await effect('AGENTS.md', { setup: true })).kind, 'unsupported');
+  assert.equal((await f.post('setting-effect', { setup: setup(), path: '.env', effect: { module: 'tasks' } })).status, 403);
+  assert.equal((await f.post('setting-effect', { setup: setup(), path: 'no/such/file.txt', effect: { module: 'tasks' } })).status, 404);
+  assert.deepEqual(readTree(f.root), before);
+});
+
 test('review cards: the push gate is a full-width card before the agent cards; Feature fit stays (no duplicate check)', () => {
   const cards = readFileSync(join(KIT_ROOT, 'core/web/assets/setup-cards.js'), 'utf8');
   const css = readFileSync(join(KIT_ROOT, 'core/web/assets/app.css'), 'utf8');

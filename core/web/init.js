@@ -66,7 +66,7 @@ export function createFormApi({ root, kitRoot, env, verify, skipVerify = false, 
     if (prepared.foundations) output.write(`Registered reviewed project foundations: ${prepared.foundations.entries.map((d) => d.path).join(', ')}\n`);
     output.write(`Saved the plan as ${PLAN_FILE}\n`);
     if (!prepared.modules.includes('tasks')) { output.write(`No task list yet: yaw add tasks, then yaw kickoff import ${PLAN_FILE}\n`); return; }
-    if (tasksMode(prepared.doc.answers, { teamModule: prepared.modules.includes('team') }) === 'github') {
+    if (tasksMode(prepared.doc.answers) === 'github') {
       output.write(`Tasks live in GitHub issues; create them when you are ready: yaw kickoff import ${PLAN_FILE}\n`);
       return;
     }
@@ -79,7 +79,7 @@ export function createFormApi({ root, kitRoot, env, verify, skipVerify = false, 
     }
   }
   return {
-    actions: [...WORKSPACE_ACTIONS, 'kickoff-prompt', 'kickoff-reply', 'setup-prompts', 'setup-update', 'file-preview'],
+    actions: [...WORKSPACE_ACTIONS, 'kickoff-prompt', 'kickoff-reply', 'setup-prompts', 'setup-update', 'file-preview', 'setting-effect'],
     close: () => workspace.close(),
     get: {
       ...workspace.get,
@@ -142,7 +142,7 @@ export function createFormApi({ root, kitRoot, env, verify, skipVerify = false, 
         const answers = input.answers ?? {};
         // The prompt leaves for a third party: the same secret check as every saved answer.
         assertSafe(answers, kitRoot);
-        const mode = tasksMode(answers, { teamModule: ['team', 'external-reviewers'].includes(answers['idea.team']) && answers['tasks.use-github'] !== false });
+        const mode = tasksMode(answers);
         return { prompt: kickoffPrompt({ answers, tasksMode: mode, stack: stackLists() }) };
       }
       if (name === 'kickoff-reply') {
@@ -156,6 +156,7 @@ export function createFormApi({ root, kitRoot, env, verify, skipVerify = false, 
           tasks: reply.tasks.length, phases: [...new Set(reply.tasks.map((t) => t.phase))].length, titles: reply.tasks.slice(0, 6).map((t) => t.title) };
       }
       if (name === 'file-preview') return model.filePreview(input?.setup, input?.path);
+      if (name === 'setting-effect') return model.settingEffect(input?.setup, input?.path, input?.effect);
       if (name === 'preview' || name === 'diff') return model.preview(input, name === 'diff');
       ensureNew();
       const prepared = model.normalize(input, { allowIncomplete: name === 'draft' });

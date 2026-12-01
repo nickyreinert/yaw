@@ -111,7 +111,7 @@ function checkKitNotOlder(manifest, kitRoot) {
 // and `yaw task` read; it follows the answers on every update.
 function moduleEntry(name, existing, answers, modules) {
   const entry = { ...(existing ?? { enabled: true }) };
-  if (name === 'tasks') entry.mode = tasksMode(answers, { teamModule: modules.includes('team') });
+  if (name === 'tasks') entry.mode = tasksMode(answers);
   return entry;
 }
 

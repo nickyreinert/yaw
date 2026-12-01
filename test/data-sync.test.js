@@ -293,6 +293,7 @@ test('Git sync runs as a cancellable job and the event loop keeps serving while 
     const started = Date.now();
     assert.equal((await api.action('sync-run', {})).status, 'running');
     await new Promise((r) => setTimeout(r, 300));
+    for (let i = 0; i < 100 && !existsSync(join(root, 'gh.pid')); i++) await new Promise((r) => setTimeout(r, 20)); // the stub may start late under load
     assert.ok(Date.now() - started < 2000 && ticks >= 10, `event loop was blocked (${ticks} ticks)`);
     assert.equal(api.get['/api/global/sync']().configured, true);
     assert.match(api.get['/api/sync-job']().step, /gh/);

@@ -34,7 +34,7 @@ const csrf = document.querySelector('meta[name="yaw-csrf"]').content;
 let catalog, state = { mode: 'quick', answers: {}, modules: null };
 let stackValid = true, activeProfile = null, compact = localStorage.getItem('yaw.setup.compact') !== '0';
 let revision = 0, timer, busy = false, lastPreview, planReady = false;
-const projectTree = createProjectTree($('project-structure'), { readFile: async (path) => (await request('file-preview', { setup: state, path })).json() });
+const projectTree = createProjectTree($('project-structure'), { onClearFilter: () => pinFilter(null), readEffect: async (path, effect) => (await request('setting-effect', { setup: state, path, effect })).json(), readFile: async (path) => (await request('file-preview', { setup: state, path })).json() });
 const dock = $('interview-dock');
 function syncDockHeight() {
   const height = Math.max(0, ...[...document.querySelectorAll('.interview-dock')].map((node) => node.getClientRects().length ? node.getBoundingClientRect().height : 0));
@@ -44,7 +44,25 @@ const dockObserver = typeof ResizeObserver === 'undefined' ? null : new ResizeOb
 dockObserver?.observe(dock);
 let helpTarget = {};
 const sectionTarget = () => [{ setup: true }, { question: 'user.agents' }, { question: 'idea.text' }, { question: 'arch.language' }, { workflow: true }, {}][stepIndex] ?? {};
-function highlightTree() { projectTree.highlight(helpTarget, sectionTarget()); }
+// The settings form shows the whole plan (nothing is filtered until a card is picked); the wizard follows its step.
+const isFormView = () => presentation === 'settings' && phase === 'edit';
+// Clicking a setting card (not only its switch) pins the file filter to that card; clicking it again, "Show all" or Esc clears it.
+let pinned = null, pinnedLabel = '', helpTitle = '', pinStep = null;
+function highlightTree() { projectTree.highlight(helpTarget, isFormView() ? {} : sectionTarget(), { showAll: isFormView(), pinned, pinnedLabel }); }
+function pinFilter(target, label = '') {
+  pinned = target && Object.keys(target).length ? target : null; pinnedLabel = pinned ? label : '';
+  if (pinned) projectTree.open();
+  highlightTree();
+}
+const onPinClick = (event) => {
+  if (!event.target.closest('.module-card, .question')) return;
+  // Using a control inside the pinned card keeps the filter; only a click on the card itself toggles it off.
+  const same = pinned && JSON.stringify(pinned) === JSON.stringify(helpTarget);
+  pinFilter(same && !event.target.closest('button, input, select, textarea, label, a') ? null : helpTarget, helpTitle);
+};
+const onPinKey = (event) => { if (event.key === 'Escape' && pinned) pinFilter(null); };
+root.addEventListener('click', onPinClick);
+root.addEventListener('keydown', onPinKey);
 const controls = new Map(), sections = new Map();
 const actionIds = ['draft', 'preset', 'diff', 'apply'];
 const steps = [
@@ -80,8 +98,9 @@ function renderWizard(focus = false) {
   } else if (!formView && settingsPreview) {
     settingsPreview.replaceWith($('summary')); settingsPreview = null;
   }
-  dock.hidden = formView || phase !== 'edit' || stepIndex === REVIEW;
-  $('project-structure').hidden = formView || phase !== 'edit' || stepIndex === REVIEW;
+  if (pinStep !== stepIndex) { pinStep = stepIndex; pinned = null; pinnedLabel = ''; }
+  dock.hidden = phase !== 'edit' || (!formView && stepIndex === REVIEW);
+  $('project-structure').hidden = dock.hidden;
   syncDockHeight();
   highlightTree();
   if (planCard) planCard.node.hidden = formView;
@@ -197,6 +216,7 @@ function stepHelp() {
   return [];
 }
 function explain(title, content, target = {}) {
+  helpTitle = title;
   $('setting-help-title').replaceChildren(decisionIcon('book'), element('span', title));
   $('setting-help-content').replaceChildren(...content);
   helpTarget = target;
@@ -812,7 +832,7 @@ function showSection(section) {
 }
 await start();
 return {
-  destroy() { dockObserver?.disconnect(); projectTree.destroy(); clearTimeout(timer); revision++; promptRevision++; prefillRevision++; root.replaceChildren(); syncDockHeight(); }, state: () => state,
+  destroy() { root.removeEventListener('click', onPinClick); root.removeEventListener('keydown', onPinKey); dockObserver?.disconnect(); projectTree.destroy(); clearTimeout(timer); revision++; promptRevision++; prefillRevision++; root.replaceChildren(); syncDockHeight(); }, state: () => state,
   setPresentation(mode) {
     if (!['settings', 'interview'].includes(mode) || presentation === mode) return;
     presentation = mode; update();

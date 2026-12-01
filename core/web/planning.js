@@ -39,7 +39,7 @@ export function previewPlanning(ctx) {
   const p = prepare(ctx);
   return { expected: p.expected, foundations: p.foundations?.entries.map(({ kind, path, text, action, before }) => ({ kind, path, text, action, ...(action === 'update' ? { diff: unifiedDiff(path, before, text) } : {}) })) ?? [],
     tasks: p.plan.tasks.length, phases: new Set(p.plan.tasks.map((t) => t.phase)).size, warnings: p.plan.warnings,
-    titles: p.plan.tasks.map((t) => t.title), hasTasks: enabledModules(p.manifest).includes('tasks'), taskMode: tasksMode(p.answers, { teamModule: enabledModules(p.manifest).includes('team') }) };
+    titles: p.plan.tasks.map((t) => t.title), hasTasks: enabledModules(p.manifest).includes('tasks'), taskMode: tasksMode(p.answers) };
 }
 export async function applyPlanning({ root, kitRoot, env, input }) {
   if (input.reviewed !== true) throw new FormError('Review the plan and foundation documents first.');
@@ -49,7 +49,7 @@ export async function applyPlanning({ root, kitRoot, env, input }) {
   let message = `Saved ${PLAN_FILE}.`;
   const modules = enabledModules(p.manifest);
   if (modules.includes('tasks')) {
-    if (tasksMode(p.answers, { teamModule: modules.includes('team') }) === 'github') message += ' Create GitHub issues when ready with yaw kickoff import docs/plan/kickoff.md.';
+    if (tasksMode(p.answers) === 'github') message += ' Create GitHub issues when ready with yaw kickoff import docs/plan/kickoff.md.';
     else {
       const sink = { write() {} };
       const result = await importTasks({ root, plan: p.plan.tasks, io: { cwd: root, kitRoot, env, stdout: sink, stderr: sink } });

@@ -1,4 +1,4 @@
-// `yaw session-start` (`just start`) and the issue branch of `just task start <#>` in team mode (ADR-0031).
+// `yaw session-start` (`just start`) and the issue branch of `just task start <#>` in team mode and with local tasks (ADR-0031, ADR-0140).
 
 import { runGh } from '../../github/lib/cli.js';
 import { slugify } from '../../github/lib/names.js';

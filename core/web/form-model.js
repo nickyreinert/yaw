@@ -264,16 +264,65 @@ export function createFormModel({ root, kitRoot, env, edit = false, sections = [
     return output;
   }
 
+  // The rendered plan; an incomplete setup renders a provisional one.
+  function planOf(result) {
+    return result.unresolved.length > 0 ? renderInit({ root, kitRoot, modules: result.modules, answersDoc: { ...result.doc,
+      answers: Object.fromEntries(Object.entries(result.doc.answers).filter(([id, value]) => !byId.get(id)?.required || value !== '')),
+      proposal: { profiles: result.profile ? [result.profile] : [] } } }) : render(result);
+  }
+
+  // What one setting changes in one file: the plan rendered with the setting on and off (a yes/no question: yes and no;
+  // a choice: the current value and the next one), reduced to the lines that differ. Only modules and questions qualify.
+  function settingEffect(input, path, effect) {
+    const result = normalize(input, { allowIncomplete: true });
+    const rules = loadRules({ kitRoot, profiles: result.doc.proposal?.profiles ?? [] });
+    if (typeof path !== 'string' || /(^|\/)\.env/.test(path) || secretRule(rules, path)) throw new FormError('File content is protected.', 403);
+    if (typeof effect?.module === 'string' && names.includes(effect.module)) {
+      const on = result.modules.includes(effect.module);
+      const modules = on ? result.modules.filter((n) => n !== effect.module) : [...result.modules, effect.module];
+      // Always compare "on" (first) with "off" (second), whichever state the project is in.
+      return diffEffect({ setting: definitions.find((d) => d.name === effect.module)?.title ?? effect.module, labels: ['on', 'off'],
+        a: on ? input : { ...input, modules }, b: on ? { ...input, modules } : input, path });
+    }
+    const q = typeof effect?.question === 'string' ? byId.get(effect.question) : null;
+    if (!q) return { path, effect: { kind: 'unsupported' } };
+    const current = result.doc.answers[q.id];
+    const choices = (q.choices ?? []).map((c) => (typeof c === 'object' ? c.value : c));
+    let other;
+    if (q.type === 'boolean') other = !current;
+    else if (choices.length > 1) other = choices[(Math.max(choices.indexOf(current), 0) + 1) % choices.length];
+    else return { path, effect: { kind: 'unsupported' } };
+    const at = (value) => ({ ...input, answers: { ...(input.answers ?? {}), [q.id]: value } });
+    const [first, second] = q.type === 'boolean' && current === false ? [other, current] : [current, other];
+    const name = (v) => (q.type === 'boolean' ? (v === undefined ? 'unset' : v ? 'yes' : 'no') : String(v));
+    return diffEffect({ setting: q.label ?? q.id, labels: [name(first), name(second)], a: at(first), b: at(second), path });
+  }
+  function diffEffect({ setting, labels, a, b, path }) {
+    const contentOf = (input) => {
+      const result = normalize(input, { allowIncomplete: true });
+      const text = path === ANSWERS ? committedAnswers(result) : planOf(result).desired.get(path)?.content;
+      return text === undefined ? null : String(text);
+    };
+    let first, second;
+    try { first = contentOf(a); second = contentOf(b); }
+    catch (e) { return { path, effect: { kind: 'unavailable', setting, labels, message: e.message } }; }
+    if (first === null && second === null && ![ANSWERS, MANIFEST].includes(path) && !manifest?.files.some((file) => file.path === path)) throw new FormError('File is not in the project plan.', 404);
+    const protect = (text) => text !== null && secretFindings({ answers: { 'idea.text': text }, kitRoot }).length > 0;
+    if (protect(first) || protect(second)) throw new FormError('File content is protected.', 403);
+    const base = { setting, labels };
+    if (first === second) return { path, effect: { ...base, kind: 'none' } };
+    if (second === null) return { path, effect: { ...base, kind: 'whole', only: labels[0] } };
+    if (first === null) return { path, effect: { ...base, kind: 'whole', only: labels[1] } };
+    return { path, effect: { ...base, kind: 'lines', ...changedLines(first, second) } };
+  }
+
   // Resolve only files in the current plan. Return full text on demand, never a truncated excerpt.
   function filePreview(input, path) {
     const result = normalize(input, { allowIncomplete: true });
     const rules = loadRules({ kitRoot, profiles: result.doc.proposal?.profiles ?? [] });
     if (typeof path !== 'string' || /(^|\/)\.env/.test(path) || secretRule(rules, path)) throw new FormError('File content is protected.', 403);
     const provisional = result.unresolved.length > 0;
-    const rendered = provisional ? renderInit({ root, kitRoot, modules: result.modules, answersDoc: { ...result.doc,
-      answers: Object.fromEntries(Object.entries(result.doc.answers).filter(([id, value]) => !byId.get(id)?.required || value !== '')),
-      proposal: { profiles: result.profile ? [result.profile] : [] } } }) : render(result);
-    const { desired } = rendered;
+    const { desired } = planOf(result);
     const entry = manifest?.files.find((file) => file.path === path);
     const generated = desired.get(path);
     if (!generated && !entry && ![ANSWERS, MANIFEST].includes(path)) throw new FormError('File is not in the project plan.', 404);
@@ -350,7 +399,7 @@ export function createFormModel({ root, kitRoot, env, edit = false, sections = [
       ...(edit ? { editing: true, sections, initial, sectionNames } : {}),
     };
   }
-  return { bootstrap, normalize, preview, filePreview, prefill, definitions, secretCatalog, initial, sectionNames, assertUnchanged };
+  return { bootstrap, normalize, preview, filePreview, settingEffect, prefill, definitions, secretCatalog, initial, sectionNames, assertUnchanged };
 }
 
 // First lines of a rendered file for the review step. Secret files and binary content are never shown.
@@ -365,6 +414,27 @@ export function excerpt(path, content) {
 }
 // The rules a module adds to AGENTS.md (the "pre-prompt notes"), one short line each.
 const ruleLines = (text) => String(text ?? '').split('\n').map((l) => l.replace(/^\s*-\s*/, '').trim()).filter(Boolean);
+
+// Lines only in `a` (op '+') and only in `b` (op '-'), each with one line of context; capped. Plain LCS: plan files are small.
+export function changedLines(a, b, { max = 80, limit = 3000 } = {}) {
+  const x = a.split('\n'), y = b.split('\n');
+  if (x.length > limit || y.length > limit) return { lines: [], truncated: true };
+  const table = Array.from({ length: x.length + 1 }, () => new Uint16Array(y.length + 1));
+  for (let i = x.length - 1; i >= 0; i--) for (let j = y.length - 1; j >= 0; j--) table[i][j] = x[i] === y[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+  const ops = [];
+  let i = 0, j = 0;
+  while (i < x.length || j < y.length) {
+    if (i < x.length && j < y.length && x[i] === y[j]) { ops.push({ op: ' ', text: x[i] }); i++; j++; }
+    else if (j < y.length && (i === x.length || table[i][j + 1] >= table[i + 1][j])) ops.push({ op: '-', text: y[j++] });
+    else ops.push({ op: '+', text: x[i++] });
+  }
+  const keep = new Set();
+  ops.forEach((o, n) => { if (o.op !== ' ') for (let k = Math.max(0, n - 1); k <= Math.min(ops.length - 1, n + 1); k++) keep.add(k); });
+  const lines = [];
+  let gap = false;
+  ops.forEach((o, n) => { if (keep.has(n)) { if (gap) lines.push({ op: '…', text: '' }); lines.push(o); gap = false; } else gap = true; });
+  return { lines: lines.slice(0, max), truncated: lines.length > max };
+}
 
 // A valid unified diff with whole-file context, deliberately in memory (no scratch files).
 export function fullFileDiff(path, before, after) {

@@ -21,7 +21,7 @@ export function nextSteps({ root, kitRoot, answers = {}, modules = [], profiles 
   }
   if (existsSync(join(root, 'README.md'))) lines.push('Your idea: README.md.');
   if (has('tasks')) {
-    const mode = tasksMode(answers, { teamModule: has('team') });
+    const mode = tasksMode(answers);
     lines.push(mode === 'github'
       ? 'Tasks: GitHub issues; TASKS.md is a read-only view (just task sync, just task list).'
       : `Tasks: TASKS.md (just task list, just task new "title")${mode === 'both' ? ', mirrored to GitHub issues with just task sync' : ''}.`);
