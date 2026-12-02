@@ -1,5 +1,9 @@
 ---
 areas:
+  - id: agents
+    title: .agents
+    paths:
+      - .agents/**
   - id: claude
     title: .claude
     paths:
@@ -78,6 +82,7 @@ areas:
 <!-- yaw:map:begin overview -->
 | Area | Title | Paths | Entry points | Tests |
 |---|---|---|---|---|
+| `agents` | .agents | `.agents/**` | - | - |
 | `claude` | .claude | `.claude/**` | - | - |
 | `codex` | .codex | `.codex/**` | - | - |
 | `decisions` | .decisions | `.decisions/**` | - | - |
@@ -102,7 +107,7 @@ The text outside the `yaw:map` blocks is yours: `yaw map update` rewrites only t
 
 ## .claude
 
-Describe this area's responsibility.
+Generated Claude Code adapter files: review subagents, the handoff and review skills, output styles and committed settings.
 
 <!-- yaw:map:begin area-claude -->
 - Paths: `.claude/**`
@@ -112,11 +117,14 @@ Describe this area's responsibility.
 - ADRs: -
 - Directories:
   - `.claude/`
+  - `.claude/agents/`
+  - `.claude/output-styles/`
+  - `.claude/skills/`
 <!-- yaw:map:end area-claude -->
 
 ## .codex
 
-Describe this area's responsibility.
+Generated Codex adapter file (hooks.json) that routes agent hooks to the YAW hook shim.
 
 <!-- yaw:map:begin area-codex -->
 - Paths: `.codex/**`
@@ -130,7 +138,7 @@ Describe this area's responsibility.
 
 ## .decisions
 
-Describe this area's responsibility.
+Architecture decision records (the truth), their detail files, the taxonomy and the generated index.
 
 <!-- yaw:map:begin area-decisions -->
 - Paths: `.decisions/**`
@@ -145,7 +153,7 @@ Describe this area's responsibility.
 
 ## .github
 
-Describe this area's responsibility.
+CI workflow of the kit itself (kit-ci.yml: gate on pull requests, full suite nightly).
 
 <!-- yaw:map:begin area-github -->
 - Paths: `.github/**`
@@ -155,12 +163,13 @@ Describe this area's responsibility.
 - ADRs: -
 - Directories:
   - `.github/`
+  - `.github/agents/`
   - `.github/workflows/`
 <!-- yaw:map:end area-github -->
 
 ## .vscode
 
-Describe this area's responsibility.
+Editor settings for this repository.
 
 <!-- yaw:map:begin area-vscode -->
 - Paths: `.vscode/**`
@@ -189,7 +198,7 @@ Agent configuration templates and optional execution-provider packages. `remote-
 
 ## bin
 
-Describe this area's responsibility.
+The `yaw` executable entry point; it hands over to core/cli.
 
 <!-- yaw:map:begin area-bin -->
 - Paths: `bin/**`
@@ -225,7 +234,7 @@ CLI commands, setup rendering, shared libraries and browser applications. `remot
 
 ## docs
 
-Describe this area's responsibility.
+Project documentation: engineering rules, getting started, server and remote-control guides, setup API, specs and this code map.
 
 <!-- yaw:map:begin area-docs -->
 - Paths: `docs/**`
@@ -242,7 +251,7 @@ Describe this area's responsibility.
 
 ## examples
 
-Describe this area's responsibility.
+Example projects and schema examples used by tests and as reference setups per profile.
 
 <!-- yaw:map:begin area-examples -->
 - Paths: `examples/**`
@@ -281,21 +290,12 @@ Describe this area's responsibility.
   - `examples/php-web/`
   - `examples/python-cli/`
   - `examples/python-vercel/`
-  - `examples/python-web/`
-  - `examples/rust-cli/`
-  - `examples/rust-serverless/`
-  - `examples/rust-serverless-lambda/`
-  - `examples/rust-web/`
-  - `examples/static-site/`
-  - `examples/swift-app/`
-  - `examples/swift-cli/`
-  - `examples/swift-web/`
-  - `examples/wordpress-plugin/`
+  - … 10 more, see `yaw map show examples`
 <!-- yaw:map:end area-examples -->
 
 ## interview
 
-Describe this area's responsibility.
+Setup interview definition (base.yaml questions) and the help texts shown next to each question.
 
 <!-- yaw:map:begin area-interview -->
 - Paths: `interview/**`
@@ -310,7 +310,7 @@ Describe this area's responsibility.
 
 ## just
 
-Describe this area's responsibility.
+Just recipe files imported by the justfile: stack verbs, code map, decisions, review, sessions and tasks.
 
 <!-- yaw:map:begin area-just -->
 - Paths: `just/**`
@@ -324,7 +324,7 @@ Describe this area's responsibility.
 
 ## kickoff
 
-Describe this area's responsibility.
+Design and behavior specs (numbered chapters) for the setup flow, modules, profiles and features; the reference for ADRs and tasks.
 
 <!-- yaw:map:begin area-kickoff -->
 - Paths: `kickoff/**`
@@ -353,6 +353,7 @@ Composable setup features and their templates, agent instructions, hooks and tes
   - `modules/code-map/`
   - `modules/comfort/`
   - `modules/communication/`
+  - `modules/compact/`
   - `modules/core/`
   - `modules/decisions/`
   - `modules/devenv/`
@@ -367,7 +368,7 @@ Composable setup features and their templates, agent instructions, hooks and tes
 
 ## profiles
 
-Describe this area's responsibility.
+Stack profiles: scaffold files, variants, stack rules, just recipes and smoke tests per language and runtime.
 
 <!-- yaw:map:begin area-profiles -->
 - Paths: `profiles/**`
@@ -406,17 +407,12 @@ Describe this area's responsibility.
   - `profiles/rust-basic/`
   - `profiles/rust-cli/`
   - `profiles/rust-serverless/`
-  - `profiles/rust-web/`
-  - `profiles/static-site/`
-  - `profiles/swift-app/`
-  - `profiles/swift-cli/`
-  - `profiles/swift-web/`
-  - `profiles/wordpress-plugin/`
+  - … 6 more, see `yaw map show profiles`
 <!-- yaw:map:end area-profiles -->
 
 ## test
 
-Describe this area's responsibility.
+Node test suite for the CLI, core libraries, setup flow, web UI and profiles (`node --test`); shared helpers and fixtures live here.
 
 <!-- yaw:map:begin area-test -->
 - Paths: `test/**`
@@ -433,7 +429,7 @@ Describe this area's responsibility.
 
 ## website
 
-Describe this area's responsibility.
+Static project website (index.html, script.js, style.css, assets).
 
 <!-- yaw:map:begin area-website -->
 - Paths: `website/**`
@@ -448,7 +444,7 @@ Describe this area's responsibility.
 
 ## Top-level files
 
-Describe this area's responsibility.
+Repository root files: project instructions (AGENTS.md, CLAUDE.md), README, CONCEPT, TASKS, CHANGELOG, justfile and package.json.
 
 <!-- yaw:map:begin area-root -->
 - Paths: `*`
@@ -459,3 +455,18 @@ Describe this area's responsibility.
 - Directories:
   - `./`
 <!-- yaw:map:end area-root -->
+
+## .agents
+
+Generated agent skills (handoff, review) for agents that read the .agents convention.
+
+<!-- yaw:map:begin area-agents -->
+- Paths: `.agents/**`
+- Entry points: -
+- Tests: -
+- Relates to: -
+- ADRs: -
+- Directories:
+  - `.agents/`
+  - `.agents/skills/`
+<!-- yaw:map:end area-agents -->

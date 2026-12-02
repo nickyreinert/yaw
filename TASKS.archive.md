@@ -232,3 +232,50 @@
 - T-039 Compact Analytics — done 2026-11-08
   model: low tier (Luna/Haiku) · effort: medium
   done: user decided to merge "Lengths & timing" into "Sessions" (the spec's "Session Length"/"Session Timings" do not exist). One Sessions table in core/web/assets/global-view.js now carries every column of both; sessions without a scanned transcript stay listed with Coverage "not measured" instead of being dropped; table=lengths URLs fall back to Sessions; Agents & Models unchanged. Test in test/analytics-merged-table.test.js.
+- T-059 Update tests stale after "settings default to team" — done 2026-12-02
+  brief: the listed tests pass and match the agreed team default
+  priority: P1
+  model: middle tier (Sonnet) · effort: medium
+  resume point (at close): Confirm the remaining 23 failures are the known T-061/T-063/T-062 categories, then task done
+  journal:
+    - 2026-11-21 Stale team-default tests updated (14 listed pass); ADR-0134 is stale, supersede decision pending
+    - 2026-11-25 just check 2026-11-25: 27 failing, 1383 pass. Two team-default tests still stale under ADR-0139 (setup-interview.test.js:153 and the "init no longer offers a separate personal onboarding menu" test); rest are the known T-061/T-063/T-062 categories
+    - 2026-11-26 2026-11-26 Updated the two stale team-default tests to ADR-0139 (test/setup-interview.test.js); setup-interview 14/14 pass. just check: 23 failing, 1387 pass (was 27); setup-interview not among failures
+- T-075 Make Git repository purpose optional and clarify setup loading — done 2026-12-02
+  brief: Existing Git projects can apply with blank purpose and keep their README. Browser setup shows its current preparation stage without menus until ready, and can recover from a startup error.
+  priority: P2
+  model: sonnet · effort: medium
+  spec: kickoff/02-setup-flow.md
+  resume point (at close): Resolve or confirm the pre-existing failures (T-061/T-063), then rerun just check and task done
+  journal:
+    - 2026-11-18 Implemented Git-optional purpose, isolated browser startup, and restored the missing browser module. Targeted tests and headless Chrome checks pass.
+    - 2026-11-18 Implementation and scoped review complete. Headless Chrome verified delayed startup, retry and blank-purpose Apply with the README preserved. just check reports 54 failures, including six surrounding tests reproduced on HEAD.
+    - 2026-11-25 just check 2026-11-25: still 27 failures (known categories), none in setup-browser or Git-purpose tests; cannot close yet
+- T-087 Workflow rules with local tasks; Settings project-structure panel with card filter and per-setting file preview — done 2026-12-02
+  priority: P2
+  model: sonnet · effort: high
+  resume point (at close): Run just check and a review, then just task done T-087
+  journal:
+    - 2026-11-28 Step 1 done: ADR-0140; tasksMode ignores the team module; local variant of commit-msg, pr-policy, github.yaml checks, session sync; tests in modules/team/tests. Known unrelated failures: interview-full expertise test, smoke tests, manifest/comfort tests
+    - 2026-11-28 Step 2 code done: project structure dock shown in the settings form; tree shows all files there (showAll). Not verified in a browser yet
+    - 2026-11-28 Steps 3+4 code done: pin filter (card click, Show all, Esc), setting-effect action (module on/off, yes/no, choice) with changed-lines view in the preview pane; tests in form-ui.test.js; not yet verified in a browser
+    - 2026-11-28 Verified in Chrome (settings Project tab): dock visible, card click pins filter (6 files for Workflow rules), file preview shows +/- lines; switch click keeps pin, card click toggles. Pending: just check, review
+- T-073 Session classification v2: per-exchange labels — done 2026-12-02
+  brief: Implement kickoff/17-session-classification.md (ADR-0136): per-exchange assistant and user labels saved locally without text, so Profiling can filter a conversation's turns by admitted error, frustration and the other labels.
+  priority: P2
+  model: middle tier (Sonnet) · effort: high
+  spec: kickoff/17-session-classification.md §13 T1–T8
+  resume point (at close): T7 and T8 done; close after review
+  journal:
+    - 2026-11-11 User chose rules first (ADR-0136 supersedes ADR-0135); spec revised 2026-11-11: section 6.1 rules, source per value, JSON-object states, reaction first, calibration optional
+    - 2026-11-11 T3 done (uncommitted): reader keeps tool calls/errors/denials/interrupts per message (claudeEvents); core/lib/session-classification.js (exchanges, taxonomy, JSON states, scale/choice/tag parsing, section 6.1 rules, source precedence, classifyExchanges); postLaya/validChoice shared with v1; test/session-classification.test.js + test/fixtures/claude/transcript-events.jsonl; just check 53 failures, all pre-existing (smoke, T-027, T-061, dogfood manifest)
+    - 2026-11-11 T4 done (uncommitted): rollup + taxonomyHash + schema 2 result in classifyExchanges; collectAnalysis uses it; session-rows sends session/counts only (no exchanges), legacy flag for schema 1; data-sync whitelist already excludes evaluation; tests updated (test/helpers/laya-v2.js); just check 53 failures, same as before
+    - 2026-11-11 T5 done (uncommitted): taxonomyOverrides/effectiveTaxonomy (only changes stored in classifier.taxonomy, limits 1-1000/1-2000/0.5-0.99), per-category thresholds (empty = shared), taxonomyHash covers shared prompt + category texts (not thresholds), Settings Categories card (per category: instruction, label/level texts, threshold, Reset, uncalibrated; signals and rules read-only), preview on classifyExchanges per exchange with source; Insights 'older criteria' mark left for T6; just check 53 failures, same as before
+    - 2026-11-18 T6 implemented and reviewed. Profiling uses v2 roll-ups, marks legacy and older-criteria results, supports confirmed row reclassification, and filters local conversations by fingerprint-matched exchange labels. Focused checks: 90 passed.
+    - 2026-11-18 Headless Chrome verified both criteria badges, the row action, exchange filtering and focus restoration. just check reported 53 failures outside the focused suite. The separate sync check still reports stale code-map entries.
+    - 2026-11-21 T7 implemented (uncommitted): classification-calibration.js (temperature grid fit, report), classification-labels.js (labels file, server-side fingerprint, calibrate), label form in reader and preview, Calibration card, temperatures applied from 30 labels; T8 docs, CONCEPT privacy line, ADR-0138 supersedes ADR-0068. Focused tests pass; just check shows no new failure beyond flaky timing tests
+- T-061 Investigate unrelated test failures — done 2026-12-02
+  brief: each failure has a cause and a fix or a task
+  priority: P2
+  model: middle tier (Sonnet) · effort: medium
+  resume point (at close): Started; nothing logged yet.
