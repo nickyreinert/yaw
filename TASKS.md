@@ -39,10 +39,6 @@
   priority: P2
   model: middle tier (Sonnet) · effort: medium
   acceptance: default just check finishes in minutes; smoke tests run on request
-- T-065 Show "Module not enabled" for Tasks when the Task List module is off — with the Task List module not activated, TASKS.md is still parsed and reports a format error (TASKS.md:14: expected a task heading) instead of a "Module not enabled" state
-  priority: P2
-  model: middle tier (Sonnet) · effort: low
-  acceptance: with the Task List module off, Tasks shows "Module not enabled" and TASKS.md is not parsed; regression test added
 - T-066 Web Apply on an existing project shows kickoff next steps — after enabling modules and confirming Apply, the web UI returns to Settings but shows the Interview's finished step with first-setup next steps (concept, coding agent, apply log), though the project is already set up; Apply on an initialized project should show only what changed, no kickoff; switching Settings/Interview afterwards stays stuck on the finished step
   priority: P1
   model: middle tier (Sonnet) · effort: medium
@@ -129,17 +125,8 @@
 - T-088 Kotlin/Java profiles: engineering.md stack rule names a source folder (java/) that does not match where the profile scaffold puts code; check which location setting is used
   priority: P2
   model: sonnet · effort: medium
-- T-089 Tasks: read-only state follows manifest tasks.mode, not the TASKS.md notice (ledger.js requireLocal, tasks.js:69)
-  priority: P1
-  model: sonnet · effort: medium
 - T-090 Tasks: github-to-local mode switch strips the read-only notice and converts #n ids to T-nnn (#n), or warns
   priority: P2
   model: sonnet · effort: high
-- T-091 yaw-hook: warn instead of silent exit when node is not on PATH; fall back to nvm default and ~/.local/bin
-  priority: P1
-  model: sonnet · effort: medium
-- T-092 PTY test (modules/github/tests/github.test.js:292) times out under the agent sandbox with Python 3.9; verify in a normal terminal, fix or skip with a reason, and de-flake test/server-mode.test.js background host (connecting vs connected)
-  priority: P2
-  model: sonnet · effort: medium
 
 ## Done → TASKS.archive.md

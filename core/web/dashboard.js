@@ -96,13 +96,16 @@ function projectSection(root) {
 }
 
 export function tasksSection(root) {
+  // With the Task List module off, TASKS.md is not parsed (it may not be a ledger at all).
+  const manifest = readManifest(root);
+  if (manifest && !enabledModules(manifest).includes('tasks')) return { available: false, notEnabled: true };
   const content = readProjectFile(root, 'TASKS.md');
   if (!content) return { available: false };
   if (content.length > 1024 * 1024) throw new Error('Task ledger exceeds 1 MiB');
   const ledger = parseTasks(content.toString('utf8'), { file: 'TASKS.md' });
   return {
     available: true,
-    readOnly: ledger.readOnly,
+    readOnly: manifest ? manifest.modules.tasks?.mode === 'github' : ledger.readOnly,
     active: ledger.active.map(({ id, issue, title, status, progress }) => ({ id, issue, title, status, progress })),
     backlog: ledger.backlog.map(({ id, issue, title, note }) => ({ id, issue, title, note })),
   };

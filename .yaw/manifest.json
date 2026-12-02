@@ -244,7 +244,7 @@
     {
       "path": ".yaw/bin/yaw-hook",
       "module": "core",
-      "hash": "sha256:e2a78f5b741e89e15a959a7dd6a06a384f648dc355da68d8dde23cbff7ad100f",
+      "hash": "sha256:5db5039b1bfdebb743a1b263cb2b907ccf73dd25e0f83c904ac3c9d8ec69744b",
       "managed": true
     },
     {

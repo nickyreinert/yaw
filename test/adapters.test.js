@@ -3,7 +3,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { main } from '../core/cli/main.js';
 import { readManifest } from '../core/render/manifest.js';
@@ -103,6 +103,60 @@ test('yaw sync --check: passes when in sync, fails on an edited copy, a missing 
   assert.equal(syncStatus.code, 0);
   assert.equal(typeof JSON.parse(syncStatus.out).configured, 'boolean');
   assert.equal((await yaw(['sync', '--check'], { cwd: tmp('yaw-empty-'), kitRoot })).code, 1);
+});
+
+// The project shim with a PATH that has no node; `home` may hold ~/.local/bin/node or an nvm install (T-091).
+function shim(root, args, home, extra = {}) {
+  return run('/bin/sh', [join(root, '.yaw/bin/yaw-hook'), ...args], { cwd: tmp('yaw-elsewhere-'), env: { PATH: '/usr/bin:/bin', HOME: home, YAW_KIT: KIT_ROOT, ...extra }, input: '{}' });
+}
+function fakeNode(file, log) {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `#!/bin/sh\necho "$@" >> ${JSON.stringify(log)}\n`);
+  chmodSync(file, 0o755);
+}
+
+test('shim: without node on PATH it warns at SessionStart instead of exiting silently, and stays silent elsewhere (T-091)', async () => {
+  const root = await makeProject({ agents: ['claude', 'codex'] });
+  const home = tmp('yaw-home-');
+  const start = shim(root, ['SessionStart', '--agent', 'claude', '--module', 'tasks'], home);
+  assert.equal(start.status, 0);
+  assert.match(start.stderr, /YAW hooks are off: node was not found/);
+  assert.equal(JSON.parse(start.stdout).systemMessage.startsWith('YAW hooks are off'), true);
+  const copilot = shim(root, ['SessionStart', '--agent', 'copilot', '--module', 'tasks'], home);
+  assert.match(copilot.stderr, /YAW hooks are off/);
+  assert.equal(copilot.stdout, '', 'Copilot has no systemMessage');
+  const other = shim(root, ['PreToolUse', '--agent', 'claude', '--module', 'security'], home);
+  assert.deepEqual([other.status, other.stdout, other.stderr], [0, '', ''], 'no warning on every tool call');
+});
+
+test('shim: falls back to ~/.local/bin and to the nvm default when node is not on PATH (T-091)', async () => {
+  const root = await makeProject({ agents: ['claude'] });
+  const args = ['SessionStart', '--agent', 'claude', '--module', 'tasks'];
+  const local = tmp('yaw-home-');
+  fakeNode(join(local, '.local/bin/node'), join(local, 'starts.txt'));
+  const a = shim(root, args, local);
+  assert.deepEqual([a.status, a.stdout, a.stderr], [0, '', '']);
+  assert.match(readFileSync(join(local, 'starts.txt'), 'utf8'), /bin\/yaw hook SessionStart/);
+
+  const nvm = tmp('yaw-home-');
+  mkdirSync(join(nvm, '.nvm/alias'), { recursive: true });
+  writeFileSync(join(nvm, '.nvm/alias/default'), 'lts/*\n');
+  mkdirSync(join(nvm, '.nvm/alias/lts'), { recursive: true });
+  writeFileSync(join(nvm, '.nvm/alias/lts/*'), 'lts/iron\n');
+  writeFileSync(join(nvm, '.nvm/alias/lts/iron'), 'v20.15.1\n');
+  fakeNode(join(nvm, '.nvm/versions/node/v22.21.1/bin/node'), join(nvm, 'wrong.txt'));
+  fakeNode(join(nvm, '.nvm/versions/node/v20.15.1/bin/node'), join(nvm, 'starts.txt'));
+  const b = shim(root, args, nvm);
+  assert.deepEqual([b.status, b.stdout, b.stderr], [0, '', '']);
+  assert.equal(existsSync(join(nvm, 'wrong.txt')), false, 'the alias chain picks the default, not any install');
+  assert.match(readFileSync(join(nvm, 'starts.txt'), 'utf8'), /yaw hook SessionStart/);
+
+  const prefix = tmp('yaw-home-');
+  mkdirSync(join(prefix, '.nvm/alias'), { recursive: true });
+  writeFileSync(join(prefix, '.nvm/alias/default'), '22\n');
+  fakeNode(join(prefix, '.nvm/versions/node/v22.21.1/bin/node'), join(prefix, 'starts.txt'));
+  assert.equal(shim(root, args, prefix).stderr, '');
+  assert.match(readFileSync(join(prefix, 'starts.txt'), 'utf8'), /yaw hook SessionStart/);
 });
 
 test('removing the module removes its skills, its hook registrations and the shim', async () => {

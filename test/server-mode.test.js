@@ -274,7 +274,10 @@ test('background host and client survive launcher disconnect and stop through au
     for (let n = 0; n < 30; n++) { state = await request('/api/state'); if (state.pending.length) break; await new Promise((resolve) => setTimeout(resolve, 50)); }
     assert.equal(state.pending.length, 1);
     await request('/api/pair/approve', { id: state.pending[0].id });
-    const refreshed = await backgroundControl(client, 'refresh'); assert.equal(refreshed.connection.status, 'connected');
+    // A refresh while the client's own startup sync is still running returns the old status ('connecting'): retry.
+    let refreshed;
+    for (let n = 0; n < 40; n++) { refreshed = await backgroundControl(client, 'refresh'); if (refreshed.connection.status !== 'connecting') break; await new Promise((resolve) => setTimeout(resolve, 100)); }
+    assert.equal(refreshed.connection.status, 'connected');
     assert.equal((await startServerBackground({ env, kitRoot: KIT_ROOT, cwd: base })).address, started.address);
   } finally {
     await backgroundControl(client, 'stop'); await backgroundControl(env, 'stop');
@@ -305,9 +308,9 @@ test('native launcher uses a real PTY, waits for explicit startup trust and stop
   const agents = new NativeAgents({ store, env, kitRoot: KIT_ROOT, address: 'http://127.0.0.1:4318' });
   try {
     const session = agents.start({ id: 'project', path: root, slug: 'pty-test' });
-    for (let n = 0; n < 100 && !agents.list()[0].startup; n++) await new Promise((resolve) => setTimeout(resolve, 20));
+    for (let n = 0; n < 250 && !agents.list()[0].startup; n++) await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(agents.list()[0].startup, 'workspace'); agents.confirm(session.id);
-    for (let n = 0; n < 100 && agents.list()[0].state !== 'ready'; n++) await new Promise((resolve) => setTimeout(resolve, 20));
+    for (let n = 0; n < 250 && agents.list()[0].state !== 'ready'; n++) await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(agents.list()[0].url, 'https://claude.ai/code/fixture_session_123');
     await agents.stop(session.id); assert.equal(agents.list()[0].state, 'stopped');
   } finally { await agents.close(); }

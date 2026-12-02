@@ -289,6 +289,27 @@ test('the real CLI without a terminal refuses a guarded verb and changes nothing
   assert.match(String(piped.stderr), /a person must run it in a terminal/);
 });
 
+// Test-only PTY bridge. Not pty.spawn: its copy loop of Python 3.9 (macOS system Python) never returns after
+// the child exits, because it waits in select() on an empty set (T-092).
+const PTY_BRIDGE = [
+  'import os, pty, select, sys',
+  'pid, fd = pty.fork()',
+  'if pid == 0: os.execvp(sys.argv[1], sys.argv[1:])',
+  'src = sys.stdin.fileno()',
+  'while True:',
+  '    r = select.select([fd] + ([src] if src is not None else []), [], [])[0]',
+  '    if fd in r:',
+  '        try: data = os.read(fd, 1024)',
+  '        except OSError: break',
+  '        if not data: break',
+  '        os.write(1, data)',
+  '    if src is not None and src in r:',
+  '        data = os.read(src, 1024)',
+  '        if data: os.write(fd, data)',
+  '        else: src = None',
+  'sys.exit(os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]))',
+].join('\n');
+
 test('a program can type y through a real PTY: confirmation is not human authentication', {
   skip: process.platform === 'win32' || !hasTool('python3') ? 'requires POSIX and Python 3 for the test-only PTY bridge' : false,
   timeout: 20000,
@@ -304,7 +325,7 @@ const code = await main(['gh', 'labels'], { cwd: ${JSON.stringify(root)}, gh });
 console.log('SYNTHETIC_WRITES=' + gh.writes().length);
 process.exitCode = code;
 `);
-  const child = spawn('python3', ['-c', 'import os, pty, sys; sys.exit(os.waitstatus_to_exitcode(pty.spawn(sys.argv[1:])))', process.execPath, entry], {
+  const child = spawn('python3', ['-c', PTY_BRIDGE, process.execPath, entry], {
     cwd: root, env: ENV(), stdio: ['pipe', 'pipe', 'pipe'],
   });
   t.after(() => { if (child.exitCode === null) child.kill(); });

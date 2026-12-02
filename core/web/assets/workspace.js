@@ -164,9 +164,9 @@ function overview(d) {
   $('workspace-sessions').replaceChildren(mine?.recent.length ? pagedTable('sessions', ['Session', 'Agent', 'Started', 'Elapsed'], mine.recent.map((r) => [r.title || r.id, r.agent, date(r.started), duration(r.minutes)])) : el('p', 'No saved sessions for this workspace. Open Analytics and press Refresh to read local history.'));
   if (mine && mine.sessions > (mine.recent?.length ?? 0)) $('workspace-sessions').prepend(el('p', `Latest ${mine.recent.length} of ${mine.sessions} sessions. Browse workspace sessions for the complete paginated list.`));
   const t = d.tasks;
-  $('workspace-tasks').replaceChildren(t.available ? pagedTable('overview-tasks', ['Task', 'Title', 'Status'], [...t.active, ...t.backlog].map((r) => [r.id, r.title, r.status ?? r.note])) : el('p', t.error || 'No workspace tasks.'));
+  $('workspace-tasks').replaceChildren(t.available ? pagedTable('overview-tasks', ['Task', 'Title', 'Status'], [...t.active, ...t.backlog].map((r) => [r.id, r.title, r.status ?? r.note])) : el('p', t.notEnabled ? 'Module not enabled' : t.error || 'No workspace tasks.'));
   $('workspace-task-list').replaceChildren(t.available ? pagedTable('tasks', ['Task', 'Title', 'Status / note', 'Progress'], [...t.active, ...t.backlog].map((r) =>
-    [r.id, r.title, r.status ?? r.note, r.progress === undefined ? '—' : `${r.progress}%`])) : el('p', t.error || 'No task ledger (TASKS.md) in this workspace.', 'muted'));
+    [r.id, r.title, r.status ?? r.note, r.progress === undefined ? '—' : `${r.progress}%`])) : el('p', t.notEnabled ? 'Module not enabled' : t.error || 'No task ledger (TASKS.md) in this workspace.', 'muted'));
 }
 function fillOptions(select, options, label) {
   const value = select.value; select.replaceChildren(); const all = el('option', label); all.value = ''; select.append(all);

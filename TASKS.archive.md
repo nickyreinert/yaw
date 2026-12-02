@@ -279,3 +279,19 @@
   priority: P2
   model: middle tier (Sonnet) · effort: medium
   resume point (at close): Started; nothing logged yet.
+- T-065 Show "Module not enabled" for Tasks when the Task List module is off — done 2026-12-02
+  resume point (at close): closed
+  journal:
+    - 2026-12-02 Tasks section reports notEnabled (UI: Module not enabled) and does not parse TASKS.md when the tasks module is off (core/web/dashboard.js tasksSection, core/web/assets/workspace.js); tests in test/dashboard.test.js (existing tests now enable tasks); focused dashboard tests 8/8
+- T-089 Tasks: read-only state follows manifest tasks.mode, not the TASKS.md notice (ledger.js requireLocal, tasks.js:69) — done 2026-12-02
+  resume point (at close): closed
+  journal:
+    - 2026-12-02 yaw task: ledger.readOnly now follows the manifest tasks.mode (github only), not the TASKS.md notice (modules/tasks/lib/cli.js readLedger); dashboard readOnly likewise; regression tests in modules/tasks/tests/tasks.test.js and test/dashboard.test.js
+- T-091 yaw-hook: warn instead of silent exit when node is not on PATH; fall back to nvm default and ~/.local/bin — done 2026-12-02
+  resume point (at close): closed
+  journal:
+    - 2026-12-02 core/hooks/yaw-hook.sh: without node on PATH it tries ~/.local/bin and the nvm default (alias chain, version prefix), else warns at SessionStart (stderr plus systemMessage, not for Copilot); synced .yaw/bin/yaw-hook and the standard-team-node-cli fixture hash; tests in test/adapters.test.js. Manual: update the installed kit (~/.yaw/kit) so just sync-check and the composed smoke see the new shim
+- T-092 PTY test (modules/github/tests/github.test.js:292) times out under the agent sandbox with Python 3.9; verify in a normal terminal, fix or skip with a reason, and de-flake test/server-mode.test.js background host (connecting vs connected) — done 2026-12-02
+  resume point (at close): closed
+  journal:
+    - 2026-12-02 Cause of the PTY timeout: Python 3.9 pty.spawn never returns on macOS after the child exits (not the sandbox); the test now uses its own pty.fork bridge and passes 3/3 under the sandbox. server-mode: background host refresh polls while the startup sync still reports connecting; native launcher waits 5 s instead of 2 s. The flakes did not reproduce here, so these two are not proven fixed

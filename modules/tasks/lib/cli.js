@@ -29,6 +29,8 @@ function readLedger(root, mode) {
   const text = readIf(root, TASKS_FILE);
   if (text === null) throw new LedgerError(`${TASKS_FILE} is missing; run: yaw update`);
   const ledger = parseTasks(text, { file: TASKS_FILE });
+  // Read-only follows the configured mode (manifest tasks.mode), not the notice in the file (T-089).
+  ledger.readOnly = mode === 'github';
   // GitHub mode never uses the archive; in the other modes it is checked whatever the ledger claims (readOnly included).
   if (mode !== 'github') checkArchivePath(root, ledger.archive ?? ARCHIVE);
   return ledger;
